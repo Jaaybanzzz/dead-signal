@@ -1,12 +1,13 @@
 // Everything kept between runs: robot parts, arms and pets, their endless tiers, gear boxes, power and danger. Pure: takes the save, never touches the page.
 import { ARMS, WEAPONS, unlocked } from './weapons.js';
+import { HEROES } from './crew.js';
 export const TIERS = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Godly'], TCOL = ['#a9b4dc', '#4f9dff', '#c07bff', '#ffd24a', '#ff5fa8', '#5dffb0'], GMAX = 10;
 export const tierName = (t) => TIERS[t] || 'Godly +' + (t - 5), tierColor = (t) => TCOL[Math.min(t, 5)];
 // Every piece is its own thing: save.items = [{ u: number that names it, id, t: tier, l: level 1-10, n: 1 while unseen }], and save.worn = { slot: u }.
 // Tiers never end; a new tier at level 1 always beats the old one at level 10. Three alike merge into the next tier; from Legendary on, the two used up only need to be the same type.
 export const CROSS = 3, NEED = 2; // the tier where mixed merging opens, and how many pieces a merge uses up
 export const pw = (it) => it ? 1.6 ** it.t * (1 + 0.06 * (it.l - 1)) : 0;
-export const levelCost = (it) => Math.round(1.7 ** it.t * (12 + 5 * (it.l - 1))), spent = (it) => { let c = 0; for (let l = 1; l < it.l; l++) c += levelCost({ t: it.t, l }); return c; };
+export const levelCost = (it) => Math.round(1.9 ** it.t * (40 + 20 * (it.l - 1))), spent = (it) => it.c || 0; // c: coins put into this piece, given back when it merges
 export const SLOTS = { head: 'Head', body: 'Body', legs: 'Legs', core: 'Core' };
 export const SETS = { titan: { name: 'Titan Plate', text: '+30% health' }, night: { name: 'Night Runner', text: '+12% speed, weapons fire 15% faster' }, volt: { name: 'Volt Rider', text: 'Lightning strikes 5 enemies every 2.5 seconds' }, royal: { name: 'Royal Gold', text: '+40% coins and better cards' } };
 export const PETS = { zap: 'Zap Bug', mag: 'Magnet Mite', med: 'Medi Bot', bomb: 'Boom Bug', ice: 'Frost Wisp' };
@@ -31,19 +32,20 @@ export function tidy(save) { // run after loading and after every run: upgrades 
     for (const id in old) { const p = gain(save, id, old[id].t, old[id].l), s = slotOf(id); if (was[s] === id || id === 'arm_' + save.arm) save.worn[s] = p.u; for (let i = 0; i < (old[id].n || 0); i++) gain(save, id); if (s === 'arm') save.granted[cut(id)[1]] = 1; }
     delete save.gear; for (const p of save.items) delete p.n;
   }
+  for (const p of save.items) if (p.c === undefined && p.l > 1) { p.c = 0; for (let l = 1; l < p.l; l++) p.c += Math.round(1.7 ** p.t * (12 + 5 * (l - 1))); } // levels bought before prices went up are worth what was paid for them
   const won = []; for (const k in ARMS) if (unlocked(k, save.stats) && !save.granted[k]) { save.granted[k] = 1; const p = gain(save, 'arm_' + k); won.push(k); if (k === save.arm && !wornAt(save, 'arm')) save.worn.arm = p.u; }
   for (const s in save.worn) if (!wornAt(save, s)) delete save.worn[s];
   if (!save.worn.arm) save.worn.arm = (ofType(save, ['arm'])[0] || gain(save, 'arm_pistol')).u; save.arm = cut(wornAt(save, 'arm').id)[1]; return won;
 }
 export const setOf = (save) => { const k = Object.keys(SLOTS).map((s) => cut(wornAt(save, s)?.id || '_')[1]); return k[0] && k.every((x) => x === k[0]) ? k[0] : ''; };
-export function levelUp(save, u) { const it = piece(save, u); if (!it || it.l >= GMAX || save.coins < levelCost(it)) return false; save.coins -= levelCost(it); it.l++; return true; }
+export function levelUp(save, u) { const it = piece(save, u); if (!it || it.l >= GMAX || save.coins < levelCost(it)) return false; const c = levelCost(it); save.coins -= c; it.c = (it.c || 0) + c; it.l++; return true; }
 // ---- merging: a worn piece can be the one that grows, never one that is used up; the coins spent on all three levels come back
 export const fits = (base, p) => p.u !== base.u && p.t === base.t && (p.id === base.id || (base.t >= CROSS && slotOf(p.id) === slotOf(base.id)));
 export const fuel = (save, base) => save.items.filter((p) => fits(base, p) && !isWorn(save, p)).sort((a, b) => (b.id === base.id) - (a.id === base.id) || a.l - b.l), canMerge = (save, base) => fuel(save, base).length >= NEED;
 export const refund = (list) => list.reduce((a, p) => a + spent(p), 0);
 export function merge(save, u, used) {
   const base = piece(save, u), f = [...new Set(used)].map((x) => piece(save, x)); if (!base || f.length !== NEED || !f.every((p) => p && fits(base, p) && !isWorn(save, p))) return null;
-  save.coins += refund([base, ...f]); save.items = save.items.filter((p) => !f.includes(p)); base.t++; base.l = 1; return base;
+  save.coins += refund([base, ...f]); save.items = save.items.filter((p) => !f.includes(p)); base.t++; base.l = 1; base.c = 0; return base;
 }
 const triples = (save) => { const by = {}; for (const p of save.items) (by[p.id + ' ' + p.t] ||= []).push(p); return Object.values(by).filter((a) => a.length > NEED); };
 export const canMergeSame = (save) => triples(save).length > 0;
@@ -51,13 +53,13 @@ export function mergeAll(save) { // only exact matches: mixing different pieces 
   const made = new Map(); let n = 0; for (let t; (t = triples(save)[0]); n++) { t.sort((a, b) => isWorn(save, b) - isWorn(save, a) || b.l - a.l); made.delete(t[2].u); made.delete(t[1].u); made.set(t[0].u, merge(save, t[0].u, [t[1].u, t[2].u])); } return { n, made: [...made.values()] };
 }
 export const canLevel = (save, p) => !!p && p.l < GMAX && save.coins >= levelCost(p);
-// A box holds three pieces: one leaning towards something new, one towards what is worn, one towards what is already owned. Higher danger finds higher tiers.
-export const boxTier = (danger, rand) => { let t = Math.floor(danger * 0.6), i = 0; while (i++ < 3 && rand() < 0.25) t++; return t; };
+// A box holds three pieces: one leaning towards something new, one towards what is worn, one towards what is already owned. Higher levels find higher tiers.
+export const boxTier = (danger, rand) => { let t = Math.floor(danger * 0.34), i = 0; while (i++ < 3 && rand() < 0.18) t++; return t; };
 export function openBox(save, danger, rand = Math.random) {
   const pick = (a) => a[Math.floor(rand() * a.length)], all = [...PARTS, ...PET_IDS], fresh = all.filter((id) => !save.found[id]), have = save.items.map((p) => p.id), worn = Object.keys(save.worn).map((s) => wornAt(save, s).id);
   return [fresh.length && rand() < 0.7 ? pick(fresh) : pick(all), rand() < 0.6 ? pick(worn) : pick(have), pick(have)].map((id) => { const isNew = !save.found[id]; return { ...gain(save, id, boxTier(danger, rand)), isNew }; });
 }
-export const boxCost = (save) => Math.round(120 * 1.3 ** save.danger);
-export const kit = (save) => { const w = (s) => pw(wornAt(save, s)), pet = wornAt(save, 'pet'); return { arm: w('arm') || 1, head: w('head'), body: w('body'), legs: w('legs'), core: w('core'), set: setOf(save), pet: pet ? { id: cut(pet.id)[1], pw: pw(pet) } : null, danger: save.start, ult: save.ult || null }; };
-export function power(save) { const k = kit(save), p = (x) => save.perks[x] || 0; return Math.round(100 * Math.sqrt((1 + 0.06 * p('power')) * (1 + 0.1 * k.head) * (1 + 0.25 * k.arm) / 1.25 * (1 + 0.12 * (k.pet?.pw || 0)) * (1 + 0.12 * p('armor') + 0.15 * k.body) * (1 + 0.08 * k.legs) * (k.set ? 1.2 : 1))); }
-export const suggested = (d) => Math.round(100 * 1.5 ** d / 5) * 5;
+export const boxCost = (save) => Math.round(300 * 1.3 ** save.danger);
+export const kit = (save) => { const w = (s) => pw(wornAt(save, s)), pet = wornAt(save, 'pet'); return { arm: w('arm') || 1, head: w('head'), body: w('body'), legs: w('legs'), core: w('core'), set: setOf(save), pet: pet ? { id: cut(pet.id)[1], pw: pw(pet) } : null, danger: save.start, best: save.danger, ult: save.ult || null, mod: HEROES[save.hero || 'bot'].mod }; };
+export function power(save) { const k = kit(save), p = (x) => save.perks[x] || 0; return Math.round(100 * Math.sqrt((1 + 0.06 * p('power')) * (1 + 0.1 * k.head) * (1 + 0.25 * k.arm) / 1.25 * (1 + 0.12 * (k.pet?.pw || 0)) * (1 + 0.12 * p('armor') + 0.15 * k.body) * (1 + 0.08 * k.legs) * (k.set ? 1.2 : 1) * (1 + 0.02 * p('crit')) * (k.mod.hp || 1) * (k.mod.dmg || 1))); }
+export const suggested = (d) => Math.round(100 * 1.6 ** d / 5) * 5;

@@ -9,22 +9,29 @@ export const MOBS = {
   brute: { hp: 130, spd: 40, dmg: 18, r: 28, xp: 8, from: 190, w: 1.6 },
   boss: { hp: 900, spd: 56, dmg: 26, r: 46, xp: 0, from: 1e9, w: 0 },
 };
-export const PERKS = { // permanent, bought with coins between runs
-  power: { name: 'Power', text: '+6% damage', max: 10, cost: 20 }, armor: { name: 'Armor', text: '+12 max health', max: 10, cost: 15 },
-  boots: { name: 'Boots', text: '+3% speed', max: 5, cost: 30 }, greed: { name: 'Greed', text: '+12% coins', max: 8, cost: 25 },
-  reroll: { name: 'Reroll', text: '+1 reroll each run', max: 5, cost: 40 }, revive: { name: 'Second Life', text: 'Get up once per run', max: 1, cost: 400 },
+export const PERKS = { // permanent, bought with coins between runs. grow: how much dearer each level is than the one before
+  power: { name: 'Power', text: '+6% damage', max: 50, cost: 60, grow: 1.2 }, armor: { name: 'Armor', text: '+12 max health', max: 50, cost: 45, grow: 1.19 },
+  crit: { name: 'Weak Spots', text: '+2% chance to hit for double', max: 25, cost: 140, grow: 1.28 }, regen: { name: 'Self Repair', text: '+0.3 health a second', max: 20, cost: 90, grow: 1.3 },
+  greed: { name: 'Greed', text: '+8% coins', max: 25, cost: 80, grow: 1.32 }, learn: { name: 'Fast Learner', text: '+4% experience', max: 20, cost: 110, grow: 1.3 },
+  boots: { name: 'Boots', text: '+3% speed', max: 10, cost: 120, grow: 1.6 }, magnet: { name: 'Magnet', text: '+10% pickup range', max: 10, cost: 80, grow: 1.5 },
+  charge: { name: 'Overcharge', text: 'Super skill charges 5% faster', max: 15, cost: 160, grow: 1.4 }, luck: { name: 'Lucky Cards', text: 'Rare cards show up more', max: 10, cost: 220, grow: 1.6 },
+  reroll: { name: 'Reroll', text: '+1 reroll each run', max: 8, cost: 150, grow: 1.9 },
 };
-export const perkCost = (id, lvl) => Math.round(PERKS[id].cost * 1.55 ** lvl);
+export const perkCost = (id, lvl) => Math.round(PERKS[id].cost * PERKS[id].grow ** lvl);
+// Extra lives always cost diamonds. Up to three are kept for good; after that, getting back up is paid for on the spot and doubles every time in the same run.
+export const LIVES = [60, 200, 500], upCost = (s) => 10 * 2 ** (s.ups2 || 0);
+// Finishing a level (five minutes). n is the number of the level just finished; the first time ever pays far more.
+export const levelPay = (n, first) => ({ coins: Math.round(120 * 1.24 ** (n - 1) * (first ? 3 : 1)), shard: 4 + Math.min(n, 12) + (first ? 10 : 0), dia: first ? 3 : 1 });
 export const BOSS_FIRST = 120, BOSS_EVERY = 150, DANGER_EVERY = 300, UPS = ['over', 'shield', 'nuke', 'snow', 'rush'];
-const DHP = 1.5, DDMG = 1.2, DCOIN = 1.35; // what one danger level does to enemy health, enemy damage and coins
+const DHP = 1.6, DDMG = 1.22, DCOIN = 1.24; // what one level does to enemy health, enemy damage and coins
 
 export function rnd(s) { s.rs = (s.rs + 0x6D2B79F5) >>> 0; let t = s.rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 export function newRun(seed, perks = {}, arm = 'pistol', kit = {}) { // kit: gear strengths from gear.js
-  const p = (k) => perks[k] || 0, K = { arm: 1, head: 0, body: 0, legs: 0, core: 0, set: '', pet: null, danger: 0, ult: null, ...kit }, hp = Math.round((100 + 12 * p('armor') + 15 * K.body) * (K.set === 'titan' ? 1.3 : 1));
+  const p = (k) => perks[k] || 0, K = { arm: 1, head: 0, body: 0, legs: 0, core: 0, set: '', pet: null, danger: 0, ult: null, best: 0, mod: {}, ...kit }, M = K.mod, hp = Math.round((100 + 12 * p('armor') + 15 * K.body) * (M.hp || 1) * (K.set === 'titan' ? 1.3 : 1));
   const s = { rs: seed >>> 0, t: 0, x: 0, y: 0, hp, maxhp: hp, inv: 0, face: 2, walk: 0, xp: 0, level: 1, need: 5, kills: 0, coins: 0, bosses: 0,
     main: arm, weapons: { [arm]: 1 }, bonus: {}, path: {}, sup: {}, skills: {}, sk: {}, cd: { [arm]: 0.4 }, chests: 0, traps: [], mobs: [], shots: [], foe: [], drops: [], ev: [], queue: [], spawn: 0, swarmAt: 60, crateAt: 35, chestAt: 8, bossAt: BOSS_FIRST,
-    orbA: 0, view: 460, over: false, id: 1, power: (1 + 0.06 * p('power')) * (1 + 0.1 * K.head), boots: (1 + 0.03 * p('boots')) * (K.set === 'night' ? 1.12 : 1), greed: (1 + 0.12 * p('greed')) * (1 + 0.1 * K.core) * (K.set === 'royal' ? 1.4 : 1) * (K.pet?.id === 'mag' ? 1 + 0.06 * K.pet.pw : 1),
-    armPw: K.arm, guard: 1 + 0.08 * K.legs, set: K.set, setCd: 2.5, pet: K.pet && { ...K.pet, x: -30, y: -10, cd: 1 }, d0: K.danger, danger: K.danger, fx: {}, upAt: 20, boxAt: 60, boxes: 0, killed: {}, found: {}, ups: 0, dia: 0, ult: K.ult && { id: K.ult, ch: 0, need: 80, n: 0 }, rerolls: p('reroll'), revives: p('revive') };
+    orbA: 0, view: 460, over: false, id: 1, power: (1 + 0.06 * p('power')) * (1 + 0.1 * K.head) * (M.dmg || 1), boots: (M.spd || 1) * (1 + 0.03 * p('boots')) * (K.set === 'night' ? 1.12 : 1), greed: (1 + 0.08 * p('greed')) * (1 + 0.1 * K.core) * (K.set === 'royal' ? 1.4 : 1) * (K.pet?.id === 'mag' ? 1 + 0.06 * K.pet.pw : 1),
+    armPw: K.arm, guard: 1 + 0.08 * K.legs, set: K.set, setCd: 2.5, pet: K.pet && { ...K.pet, x: -30, y: -10, cd: 1 }, d0: K.danger, danger: K.danger, fx: {}, upAt: 20, boxAt: 60, boxes: 0, killed: {}, found: {}, ups: 0, dia: 0, ult: K.ult && { id: K.ult, ch: 0, need: 80, n: 0 }, rerolls: p('reroll') + (M.reroll || 0), revives: Math.min(LIVES.length, p('revive')), best: K.best, shard: 0, cleared: [], crit: 0.02 * p('crit'), regen: 0.3 * p('regen'), learn: (1 + 0.04 * p('learn')) * (M.xp || 1), grab: (1 + 0.1 * p('magnet')) * (M.reach || 1), charge: (1 + 0.05 * p('charge')) * (M.charge || 1), luck: 0.03 * p('luck'), dodge: M.dodge || 0, stomp: M.stomp ? 4 : 0, storm: 0 };
   for (let i = 0; i < 5; i++) addMob(s, 'shambler', ...around(s, 230 + i * 40)); return s; // something to shoot at once
 }
 // Scenery is a pure function of the grid cell, so an endless map needs no storage.
@@ -48,24 +55,26 @@ export function addMob(s, type, x, y) {
 function around(s, d) { const a = rnd(s) * 6.2832; return [s.x + Math.cos(a) * d, s.y + Math.sin(a) * d]; }
 export const mult = (s) => s.power * (1 + 0.12 * (s.sk.dmg || 0));
 const cool = (s) => 1 / (1 + 0.06 * (s.sk.rate || 0)) / (s.set === 'night' ? 1.15 : 1) / (s.fx.over > 0 ? 2 : 1);
-const reach = (s) => 62 * (1 + 0.35 * (s.sk.magnet || 0));
+const reach = (s) => 62 * s.grab * (1 + 0.35 * (s.sk.magnet || 0));
 const drop = (s, k, x, y, n = 1) => { const d = { k, x, y, n, pull: 0 }; if (!SMALL.has(k)) bump(d, 13); s.drops.push(d); }; // big pickups must be walked into, so never leave one inside a wreck
 
 function hurtMob(s, m, dmg, kx = 0, ky = 0, quiet = false) {
-  if (m.hp <= 0) return; m.hp -= dmg; m.flash = 0.1; const heavy = m.type === 'boss' ? 0.05 : m.type === 'brute' ? 0.3 : 1; m.kx += kx * heavy; m.ky += ky * heavy;
-  if (!quiet) s.ev.push({ k: 'hit', x: m.x, y: m.y - m.r, n: Math.round(dmg), type: m.type, a: kx || ky ? Math.atan2(ky, kx) : Math.atan2(m.y - s.y, m.x - s.x), how: s.how }); if (m.hp > 0) return;
-  s.kills++; if (s.ult) s.ult.ch += m.type === 'boss' ? 40 : m.type === 'brute' ? 3 : 1; s.killed[m.type] = (s.killed[m.type] || 0) + 1; s.ev.push({ k: 'die', x: m.x, y: m.y, type: m.type, face: m.face, a: Math.atan2(m.y - s.y, m.x - s.x), how: s.how || (s.t < m.ice ? 'ice' : m.burnT > 0 ? 'burn' : '') }); // how it died only changes what is drawn
+  if (m.hp <= 0) return; const crit = !quiet && s.crit > 0 && rnd(s) < s.crit; if (crit) dmg *= 2; m.hp -= dmg; m.flash = 0.1; const heavy = m.type === 'boss' ? 0.05 : m.type === 'brute' ? 0.3 : 1; m.kx += kx * heavy; m.ky += ky * heavy;
+  if (!quiet) s.ev.push({ k: 'hit', x: m.x, y: m.y - m.r, n: Math.round(dmg), crit, type: m.type, a: kx || ky ? Math.atan2(ky, kx) : Math.atan2(m.y - s.y, m.x - s.x), how: s.how }); if (m.hp > 0) return;
+  s.kills++; if (s.ult) s.ult.ch += (m.type === 'boss' ? 40 : m.type === 'brute' ? 3 : 1) * s.charge; s.killed[m.type] = (s.killed[m.type] || 0) + 1; s.ev.push({ k: 'die', x: m.x, y: m.y, type: m.type, face: m.face, a: Math.atan2(m.y - s.y, m.x - s.x), how: s.how || (s.t < m.ice ? 'ice' : m.burnT > 0 ? 'burn' : '') }); // how it died only changes what is drawn
   if (m.type === 'boss') {
-    s.bosses++; drop(s, 'crate', m.x, m.y); drop(s, 'box', m.x + 70, m.y); drop(s, 'dia', m.x - 40, m.y, 1); for (let i = 0; i < 14; i++) { const a = i * 0.449; drop(s, i % 2 ? 'coin' : 'gem2', m.x + Math.cos(a) * 60, m.y + Math.sin(a) * 60, i % 2 ? 3 + s.bosses : 6); }
+    s.bosses++; drop(s, 'crate', m.x, m.y); drop(s, 'box', m.x + 70, m.y); drop(s, 'dia', m.x - 40, m.y, 1); drop(s, 'shard', m.x, m.y - 50, 3); for (let i = 0; i < 14; i++) { const a = i * 0.449; drop(s, i % 2 ? 'coin' : 'gem2', m.x + Math.cos(a) * 60, m.y + Math.sin(a) * 60, i % 2 ? 3 + s.bosses : 6); }
     return;
   }
   const xp = MOBS[m.type].xp; drop(s, xp > 2 ? 'gem2' : 'gem', m.x, m.y, xp);
   const q = rnd(s); if (m.type === 'brute') drop(s, 'coin', m.x + 12, m.y + 6, 5); else if (q < 0.2) drop(s, 'coin', m.x + 12, m.y + 6, xp); else if (q < 0.208) drop(s, 'med', m.x + 12, m.y + 6); else if (q < 0.211) drop(s, 'magnet', m.x + 12, m.y + 6);
 }
 function hurtHero(s, dmg) {
-  if (s.inv > 0 || s.over || s.fx.shield > 0) return; s.hp -= dmg * DDMG ** s.danger / s.guard; s.inv = 0.35; s.ev.push({ k: 'hurt' }); if (s.hp > 0) return;
-  if (s.revives > 0) { s.revives--; s.hp = s.maxhp * 0.6; s.inv = 2.5; blast(s, s.x, s.y, 220, 200); s.ev.push({ k: 'revive' }); } else { s.hp = 0; s.over = true; s.ev.push({ k: 'dead' }); }
+  if (s.inv > 0 || s.over || s.fx.shield > 0) return; if (s.dodge && rnd(s) < s.dodge) { s.inv = 0.35; s.ev.push({ k: 'dodge' }); return; } s.hp -= dmg * DDMG ** s.danger / s.guard; s.inv = 0.35; s.ev.push({ k: 'hurt' }); if (s.hp > 0) return;
+  if (s.revives > 0) { s.revives--; standUp(s); } else { s.hp = 0; s.over = true; s.ev.push({ k: 'dead' }); }
 }
+function standUp(s) { s.hp = s.maxhp * 0.6; s.inv = 2.5; s.foe.length = 0; blast(s, s.x, s.y, 240, 200 * mult(s)); s.ev.push({ k: 'revive' }); }
+export function getUp(s) { if (!s.over) return; s.over = false; s.ups2 = (s.ups2 || 0) + 1; standUp(s); } // paid for with diamonds by the page
 function chill(s, m, slow = 0, ice = 0) { if (m.type === 'boss') { slow *= 0.5; ice = 0; } if (slow) m.slow = Math.max(m.slow, s.t + slow); if (ice && s.t > m.ice + 1.5) m.ice = s.t + ice; } // a thawed enemy cannot be refrozen at once
 function blast(s, x, y, r, dmg, k = 'boom', ice = 0) { s.ev.push({ k, x, y, r }); s.how = ice ? 'ice' : 'boom'; for (const m of s.mobs) { const dx = m.x - x, dy = m.y - y, d = Math.hypot(dx, dy); if (d < r + m.r) { hurtMob(s, m, dmg, dx / (d || 1) * 150, dy / (d || 1) * 150); if (ice) chill(s, m, ice * 1.5, ice); } } s.how = ''; }
 function nearest(s, x, y, max, skip) { let b = null, bd = max * max; for (const m of s.mobs) { if (m.hp <= 0 || skip?.has(m.id)) continue; const d = (m.x - x) ** 2 + (m.y - y) ** 2; if (d < bd) { bd = d; b = m; } } return b; }
@@ -103,7 +112,7 @@ function traps(s) { // things left on the ground: mines, turrets, black holes, i
     if (t.k === 'mine') { t.arm -= DT; if (t.arm < 0 && s.mobs.some((m) => m.hp > 0 && (m.x - t.x) ** 2 + (m.y - t.y) ** 2 < (m.r + 22) ** 2)) { t.life = 0; blast(s, t.x, t.y, t.splash, t.dmg, 'boom', t.ice); } }
     else if (t.k === 'turret') { if ((t.cd -= DT) > 0) continue; const m = nearest(s, t.x, t.y, 330); if (!m) continue; t.cd = t.rate; t.a = Math.atan2(m.y - t.y, m.x - t.x); shot(s, 'bolt', t.x + Math.cos(t.a) * 18, t.y + Math.sin(t.a) * 18, t.a, 500, { dmg: t.dmg, pop: t.pop, sup: t.sup }); s.ev.push({ k: 'pew', x: t.x, y: t.y, a: t.a }); }
     else if (t.k === 'hole') { t.tick -= DT; const hit = t.tick <= 0; if (hit) t.tick = 0.25; for (const m of s.mobs) { const dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy) || 1; if (d > t.r + m.r) continue; const f = (m.type === 'boss' ? 14 : m.type === 'brute' ? 70 : 150) * DT; if (d > 8) { m.x += dx / d * f; m.y += dy / d * f; } if (hit) hurtMob(s, m, t.dmg); } if (t.life <= 0 && t.end) blast(s, t.x, t.y, t.r * 0.9, t.dmg * t.end); }
-    else if (t.k === 'strike' && t.life <= 0) { s.ev.push({ k: 'sky', x: t.x, y: t.y, r: t.splash }); blast(s, t.x, t.y, t.splash, t.dmg, 'thud'); }
+    else if (t.k === 'strike' && t.life <= 0) { s.ev.push({ k: 'sky', x: t.x, y: t.y, r: t.splash }); blast(s, t.x, t.y, t.splash, t.dmg, t.big ? 'boom' : 'thud'); if (t.burn) for (const m of s.mobs) if (m.hp > 0 && (m.x - t.x) ** 2 + (m.y - t.y) ** 2 < t.splash ** 2) { m.burn = t.burn; m.burnT = 3; } }
   }
   s.traps = s.traps.filter((t) => t.life > 0); if (s.traps.length > 60) s.traps.splice(0, s.traps.length - 60);
   if (s.sup.field) { const r = stats(s, 'field').r; for (const b of s.foe) if ((b.x - s.x) ** 2 + (b.y - s.y) ** 2 < r * r) { b.life = 0; s.ev.push({ k: 'block', x: b.x, y: b.y }); } }
@@ -116,10 +125,18 @@ function ultimate(s, id, near) {
   if (id === 'inferno') for (const m of near) if ((m.x - s.x) ** 2 + (m.y - s.y) ** 2 < 340 ** 2) { m.burn = 45 * k; m.burnT = 4; hurtMob(s, m, 45 * k, (m.x - s.x), (m.y - s.y)); }
   if (id === 'rage') s.fx.over = s.fx.shield = 7;
   if (id === 'drain') { for (const m of near) hurtMob(s, m, 70 * k); s.hp = Math.min(s.maxhp, s.hp + s.maxhp * Math.min(0.4, near.length * 0.012)); }
+  if (id === 'army') for (let i = 0; i < 6; i++) { const a = i * 1.0472; s.traps.push({ k: 'turret', x: s.x + Math.cos(a) * 90, y: s.y + Math.sin(a) * 80, life: 10, cd: 0.1 + i * 0.05, rate: 0.28, dmg: 26 * k, pop: 0, a, sup: true }); }
+  if (id === 'blades') for (let i = 0; i < 14; i++) shot(s, 'saw', s.x, s.y, i * 0.4488, 300, { src: '', r: 30, size: 1.5, dmg: 85 * k, life: 4, out: 0.95, pierce: 1e9, sup: true });
+  if (id === 'storm') s.storm = 6;
+  if (id === 'meteor') for (let i = 0; i < 9; i++) { const m = near[Math.floor(rnd(s) * near.length)]; s.traps.push({ k: 'strike', big: true, x: m.x, y: m.y, life: 0.5 + i * 0.22, dmg: 170 * k, splash: 135, burn: 40 * k }); }
+  if (id === 'vortex') s.traps.push({ k: 'hole', x: near[0].x * 0.5 + s.x * 0.5, y: near[0].y * 0.5 + s.y * 0.5, life: 3.6, full: 3.6, tick: 0, r: 300, dmg: 16 * k, end: 14, sup: true });
+  if (id === 'midas') { s.fx.rush = Math.max(s.fx.rush || 0, 10); near.slice(0, 40).forEach((m) => drop(s, 'coin', m.x, m.y, 3)); for (const m of near) hurtMob(s, m, 80 * k); for (const d of s.drops) if (SMALL.has(d.k)) d.pull = 300; }
 }
 function helpers(s) { // the pet, the Volt set, and timed power-ups
   for (const k in s.fx) if (s.fx[k] > 0) s.fx[k] -= DT;
   if (s.set === 'volt' && (s.setCd -= DT) <= 0) { const seen = new Set(), pts = [[s.x, s.y - 40]]; let o = nearest(s, s.x, s.y, 280); if (o) { s.setCd = 2.5; s.how = 'zap'; for (let i = 0; o && i < 5; i++) { seen.add(o.id); pts.push([o.x, o.y - o.r]); hurtMob(s, o, 22 * mult(s) * s.armPw); o = nearest(s, o.x, o.y, 160, seen); } s.how = ''; s.ev.push({ k: 'zap', pts }); } }
+  if (s.storm > 0) { s.storm -= DT; if (Math.floor((s.storm + DT) * 5) !== Math.floor(s.storm * 5)) { const seen = new Set(), pts = []; let o = s.mobs[Math.floor(rnd(s) * s.mobs.length)]; if (o && (o.x - s.x) ** 2 + (o.y - s.y) ** 2 > s.view ** 2) o = nearest(s, s.x, s.y, s.view); if (o) { pts.push([o.x + 40, o.y - 340]); s.how = 'zap'; for (let i = 0; o && i < 6; i++) { seen.add(o.id); pts.push([o.x, o.y - o.r]); hurtMob(s, o, 55 * mult(s) * s.armPw); o = nearest(s, o.x, o.y, 170, seen); } s.how = ''; s.ev.push({ k: 'zap', pts }); } } }
+  if (s.stomp && (s.stomp -= DT) <= 0.001) { s.stomp = 0.001; if (nearest(s, s.x, s.y, 120)) { s.stomp = 5; s.ev.push({ k: 'stomp' }); blast(s, s.x, s.y, 135, 45 * mult(s) * s.armPw); } }
   const u = s.ult; if (u && u.ch >= u.need) { const near = s.mobs.filter((m) => m.hp > 0 && (m.x - s.x) ** 2 + (m.y - s.y) ** 2 < s.view ** 2); if (near.length > 5 || near.some((m) => m.type === 'boss')) { u.ch = 0; u.n++; u.need = Math.round(u.need * 1.25); ultimate(s, u.id, near); } }
   const p = s.pet; if (!p) return; const a = s.t * 0.9; p.x += (s.x + Math.cos(a) * 46 - p.x) * 0.08; p.y += (s.y - 14 + Math.sin(a) * 30 - p.y) * 0.08;
   if (p.id === 'med') s.hp = Math.min(s.maxhp, s.hp + 0.8 * p.pw * DT); if (p.id === 'mag') for (const d of s.drops) if ((d.k === 'gem' || d.k === 'gem2' || d.k === 'coin') && (d.x - s.x) ** 2 + (d.y - s.y) ** 2 < 210 ** 2) d.pull = Math.max(d.pull, 200);
@@ -129,8 +146,9 @@ function helpers(s) { // the pet, the Volt set, and timed power-ups
   if (p.id === 'ice') { p.cd = 2.2; s.ev.push({ k: 'nova', x: p.x, y: p.y, r: 115 }); for (const m of s.mobs) if ((m.x - p.x) ** 2 + (m.y - p.y) ** 2 < (115 + m.r) ** 2) { hurtMob(s, m, 10 * k); chill(s, m, 1.6); } }
 }
 function spawns(s) {
-  const lvl = s.d0 + Math.floor(s.t / DANGER_EVERY); if (lvl > s.danger) { s.danger = lvl; s.ev.push({ k: 'danger', n: lvl }); drop(s, 'box', ...around(s, 90)); }
-  if (s.t > s.boxAt) { s.boxAt += 150; drop(s, 'box', ...around(s, 330)); s.ev.push({ k: 'box' }); }
+  const lvl = s.d0 + Math.floor(s.t / DANGER_EVERY); if (lvl > s.danger) { // a level is finished: pay for it, patch the hero up and sweep in everything lying around
+    const first = lvl > s.best, pay = levelPay(lvl, first); s.danger = lvl; if (first) s.best = lvl; s.coins += pay.coins = Math.round(pay.coins * s.greed); s.shard += pay.shard; s.dia += pay.dia; s.boxes++; s.cleared.push({ n: lvl, first }); s.hp = Math.min(s.maxhp, s.hp + s.maxhp * 0.35); for (const d of s.drops) if (SMALL.has(d.k)) d.pull = 300; s.ev.push({ k: 'danger', n: lvl, first, pay }); }
+  if (s.t > s.boxAt) { s.boxAt += 270; drop(s, 'box', ...around(s, 330)); s.ev.push({ k: 'box' }); }
   if (s.t > s.upAt) { s.upAt += 26; s.drops = s.drops.filter((d) => !UPS.includes(d.k) || Math.hypot(d.x - s.x, d.y - s.y) < s.view + 260); if (s.drops.filter((d) => UPS.includes(d.k)).length < 2) drop(s, UPS[Math.floor(rnd(s) * 5)], ...around(s, 220 + rnd(s) * 80)); }
   const far = s.view + 60, min = s.t / 60;
   s.spawn += DT * Math.min(16, 1.1 + 1.25 * min + 0.12 * min * min);
@@ -146,7 +164,7 @@ const facing = (vx, vy) => (Math.round(Math.atan2(vy, vx) / 0.7854) + 8) % 8;
 export function step(s, ix = 0, iy = 0) {
   if (s.over || s.queue.length) return; s.t += DT; const mag = Math.hypot(ix, iy);
   if (mag > 0.12) { const v = 138 * s.boots * (1 + 0.07 * (s.sk.speed || 0)) * Math.min(1, mag) / mag; s.x += ix * v * DT; s.y += iy * v * DT; s.walk += DT * 2.1; s.face = facing(ix, iy); s.moving = true; bump(s, 13); } else s.moving = false;
-  s.aimT = Math.max(0, (s.aimT || 0) - DT); s.inv = Math.max(0, s.inv - DT); s.hp = Math.min(s.maxhp, s.hp + 0.6 * (s.sk.regen || 0) * DT);
+  s.aimT = Math.max(0, (s.aimT || 0) - DT); s.inv = Math.max(0, s.inv - DT); s.hp = Math.min(s.maxhp, s.hp + (0.6 * (s.sk.regen || 0) + s.regen) * DT);
   spawns(s); fire(s); traps(s); helpers(s);
   // mobs: chase, push apart through a coarse grid, touch damage
   const G = new Map(), key = (x, y) => Math.floor(x / 44) * 73856093 ^ Math.floor(y / 44) * 19349663;
@@ -186,28 +204,28 @@ export function step(s, ix = 0, iy = 0) {
   s.mobs = s.mobs.filter((m) => m.hp > 0); s.shots = s.shots.filter((b) => b.life > 0); s.foe = s.foe.filter((b) => b.life > 0); s.drops = s.drops.filter((d) => !d.got);
   if (s.drops.length > 260) { const i = s.drops.findIndex((d) => d.k === 'gem' || d.k === 'gem2' || d.k === 'coin'), d = i < 0 ? 0 : s.drops.splice(i, 1)[0], o = d && s.drops.find((e) => e.k === d.k); if (o) o.n += d.n; } // fold old pickups together instead of losing them
 }
-const SMALL = new Set(['gem', 'gem2', 'coin', 'med', 'magnet', 'dia']); // only these fly to the player; the rest must be walked into
+const SMALL = new Set(['gem', 'gem2', 'coin', 'med', 'magnet', 'dia', 'shard']); // only these fly to the player; the rest must be walked into
 function explode(s, b) { b.life = 0; blast(s, b.x, b.y, b.splash, b.dmg); for (let i = 0; i < (b.cluster || 0); i++) { const a = rnd(s) * 6.2832; shot(s, 'bomb', b.x, b.y, a, 150, { r: 1, dmg: b.dmg * 0.45, splash: b.splash * 0.6, life: 0.32 + i * 0.05, pierce: 1e9 }); } }
 function take(s, d) {
   s.ev.push({ k: 'pick', what: d.k, x: d.x, y: d.y });
   if (d.k === 'coin') s.coins += d.n * s.greed * DCOIN ** s.danger * (s.fx.rush > 0 ? 2 : 1); else if (d.k === 'med') s.hp = Math.min(s.maxhp, s.hp + 35);
   else if (d.k === 'magnet') { for (const o of s.drops) if (SMALL.has(o.k)) o.pull = 300; }
-  else if (d.k === 'box') s.boxes++; else if (d.k === 'dia') s.dia += d.n;
+  else if (d.k === 'box') s.boxes++; else if (d.k === 'dia') s.dia += d.n; else if (d.k === 'shard') s.shard += d.n;
   else if (UPS.includes(d.k)) {
     s.found[d.k] = 1; s.ups++; if (d.k === 'over') s.fx.over = 8; if (d.k === 'shield') s.fx.shield = 6; if (d.k === 'rush') s.fx.rush = 12;
     if (d.k === 'snow') { for (const m of s.mobs) if (m.type === 'boss') m.slow = s.t + 4; else m.ice = s.t + 4; s.ev.push({ k: 'nova', x: s.x, y: s.y, r: s.view }); }
     if (d.k === 'nuke') { s.foe.length = 0; s.ev.push({ k: 'nuke', x: s.x, y: s.y, r: s.view }); s.how = 'boom'; for (const m of s.mobs) if ((m.x - s.x) ** 2 + (m.y - s.y) ** 2 < s.view ** 2) hurtMob(s, m, m.type === 'boss' ? m.max * 0.15 : m.hp + 1, 0, 0, true); s.how = ''; }
   }
-  else if (d.k === 'chest') { const n = 8 + Math.floor(rnd(s) * 5), v = 2 + Math.floor(s.t / 90); s.chests++; s.ev.push({ k: 'chest', x: d.x, y: d.y }); for (let i = 0; i < n; i++) { const a = i * 6.2832 / n, q = 130 + rnd(s) * 170; drop(s, 'coin', d.x, d.y, v); Object.assign(s.drops.at(-1), { fly: 0.32, vx: Math.cos(a) * q, vy: Math.sin(a) * q * 0.8 }); } }
+  else if (d.k === 'chest') { const n = 8 + Math.floor(rnd(s) * 5), v = 2 + Math.floor(s.t / 90); s.chests++; s.ev.push({ k: 'chest', x: d.x, y: d.y }); if (rnd(s) < 0.3) drop(s, 'shard', d.x, d.y, 1); for (let i = 0; i < n; i++) { const a = i * 6.2832 / n, q = 130 + rnd(s) * 170; drop(s, 'coin', d.x, d.y, v); Object.assign(s.drops.at(-1), { fly: 0.32, vx: Math.cos(a) * q, vy: Math.sin(a) * q * 0.8 }); } }
   else if (d.k === 'crate') s.queue.push({ kind: 'crate', cards: offer(s, true) });
-  else { s.xp += d.n; while (s.xp >= s.need) { s.xp -= s.need; s.level++; s.need = Math.round(5 + s.level * 3.4 + s.level ** 1.62); s.queue.push({ kind: 'level', cards: null }); s.ev.push({ k: 'level' }); } }
+  else { s.xp += d.n * s.learn; while (s.xp >= s.need) { s.xp -= s.need; s.level++; s.need = Math.round(5 + s.level * 3.4 + s.level ** 1.62); s.queue.push({ kind: 'level', cards: null }); s.ev.push({ k: 'level' }); } }
 }
 // A super is ready when its weapon is maxed and the matching skill is owned. Ready supers always take the first card.
 export const superReady = (s) => Object.keys(s.weapons).filter((id) => s.weapons[id] >= WMAX && !s.sup[id] && s.skills[WEAPONS[id].match]);
 const roll = (s, luck) => { const q = rnd(s); return q < 0.03 + 0.05 * luck ? 3 : q < 0.13 + 0.13 * luck ? 2 : q < 0.42 + 0.2 * luck ? 1 : 0; };
 // Three different cards; crates offer weapons first and roll better rarities. Cards for queued level-ups are dealt when shown, so they know the last pick.
 export function offer(s, crate = false) {
-  const nw = Object.keys(s.weapons).length, ns = Object.keys(s.skills).length, luck = (crate ? 1 : Math.min(0.6, s.t / 1200)) + (s.set === 'royal' ? 0.4 : 0), out = superReady(s).slice(0, 2).map((id) => ({ t: 'u', id, rar: 4 }));
+  const nw = Object.keys(s.weapons).length, ns = Object.keys(s.skills).length, luck = (crate ? 1 : Math.min(0.6, s.t / 1200)) + (s.set === 'royal' ? 0.4 : 0) + s.luck, out = superReady(s).slice(0, 2).map((id) => ({ t: 'u', id, rar: 4 }));
   const w = Object.keys(WEAPONS).filter((k) => s.weapons[k] ? s.weapons[k] < WMAX : nw < MAX_W), k = Object.keys(SKILLS).filter((q) => s.skills[q] ? s.skills[q] < SMAX : ns < MAX_S), needs = new Set(Object.keys(s.weapons).filter((id) => s.weapons[id] > 2).map((id) => WEAPONS[id].match));
   const pool = [...w.map((id) => ({ t: 'w', id, q: s.weapons[id] ? 2.4 : 0.7 })), ...(crate && w.length >= 3 ? [] : k.map((id) => ({ t: 's', id, q: needs.has(id) && !s.skills[id] ? 2.4 : 1 })))];
   while (out.length < 3 && pool.length) { let r = rnd(s) * pool.reduce((a, c) => a + c.q, 0), i = 0; while (i < pool.length - 1 && (r -= pool[i].q) > 0) i++; const [c] = pool.splice(i, 1); out.push({ t: c.t, id: c.id, rar: roll(s, luck), lvl: ((c.t === 'w' ? s.weapons : s.skills)[c.id] || 0) + 1 }); }

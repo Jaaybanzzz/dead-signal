@@ -4,6 +4,8 @@ import { newRun, step, choose, deal, addMob, propAt, perkCost, PERKS, MOB_CAP, C
 import { WEAPONS, SKILLS, WMAX, SMAX, PATH_AT, ARMS } from './weapons.js';
 import * as gear from './gear.js';
 import * as quest from './missions.js';
+import * as crew from './crew.js';
+import { levelPay, upCost, getUp } from './sim.js';
 const still = () => [0, 0];
 function dodge(s) { // steers away from nearby danger, otherwise toward the closest pickup
   let x = 0, y = 0; for (const m of s.mobs) { const dx = s.x - m.x, dy = s.y - m.y, d = Math.hypot(dx, dy) - m.r; if (d < 130) { const w = (130 - d) ** 2 / 2600; x += dx / (d + m.r) * w; y += dy / (d + m.r) * w; } }
@@ -27,7 +29,7 @@ console.log('damage a second'.padEnd(18), 'lvl 1   lvl 6   path A  path B  super
   assert.ok(Object.keys(s.weapons).length <= 4 && Object.keys(s.skills).length <= 4); assert.ok(Object.values(s.weapons).every((l) => l <= WMAX) && Object.values(s.skills).every((l) => l <= SMAX)); }
 { const s = newRun(1, { revive: 1 }); s.hp = 1; addMob(s, 'brute', 5, 0); step(s); assert.ok(!s.over && s.hp > 1); s.inv = 0; s.hp = 1; s.queue.length = 0; addMob(s, 'brute', 5, 0); step(s); assert.ok(s.over); }
 { const s = newRun(2); s.hp = s.maxhp = 1e9; s.mobs.length = 0; s.chestAt = s.crateAt = 1e9; s.drops.push({ k: 'chest', x: 5, y: 0, n: 1, pull: 0 }); step(s); const n = s.drops.filter((d) => d.k === 'coin').length; assert.ok(n >= 8); for (let i = 0; i < 120; i++) { step(s); s.queue.length = 0; } assert.ok(s.coins >= n * 2, 'chest coins must be collectable'); }
-const blank = () => { const s = { coins: 0, perks: {}, stats: {}, arm: 'pistol', worn: {}, danger: 0, start: 0 }; gear.tidy(s); return s; };
+const blank = () => { const s = { coins: 0, perks: {}, stats: {}, arm: 'pistol', worn: {}, danger: 0, start: 0, dia: 0, shard: 0, bought: {} }; gear.tidy(s); return s; };
 { // gear: a new tier always beats the old one maxed, nothing is spent when it cannot be, tiers never end
   for (let t = 0; t < 30; t++) assert.ok(gear.pw({ t: t + 1, l: 1 }) > gear.pw({ t, l: gear.GMAX })); assert.equal(gear.tierName(5), 'Godly'); assert.equal(gear.tierName(7), 'Godly +2'); assert.equal(gear.power(blank()), 100);
   const s = blank(), a = gear.gain(s, 'head_titan'); assert.equal(s.items.length, 2); assert.ok(!gear.levelUp(s, a.u) && !gear.levelUp(s, 999)); s.coins = 1e6; const b = gear.gain(s, 'head_titan'), c = gear.gain(s, 'head_titan'), d = gear.gain(s, 'head_volt'); while (gear.levelUp(s, a.u)); assert.equal(a.l, gear.GMAX); assert.equal(b.l, 1, 'only the chosen piece levels'); const spent = 1e6 - s.coins;
@@ -48,7 +50,15 @@ for (const id of Object.keys(gear.PETS)) for (const set of ['', ...Object.keys(g
   const s = { ...blank(), dia: 0, goals: {}, bought: {}, stats: { kills: 50 } }; const d = quest.today(s, '2026-12-25'); assert.equal(new Set(d.list.map((x) => x.stat)).size, 3); assert.equal(quest.today(s, '2026-12-25'), d); assert.equal(quest.claimDaily(s, 0), null); assert.equal(quest.claimBonus(s), null);
   for (const m of d.list) s.stats[m.stat] = (s.stats[m.stat] || 0) + m.need; for (let i = 0; i < 3; i++) { assert.ok(quest.claimDaily(s, i)); assert.equal(quest.claimDaily(s, i), null); } assert.ok(quest.claimBonus(s)); assert.equal(quest.claimBonus(s), null); assert.equal(s.dia, 9 + quest.BONUS); quest.today(s, '2026-12-26'); assert.ok(s.daily.list.every((m) => quest.dailyHave(s, m) === 0));
   for (const id in quest.GOALS) for (let i = 0; i < 25; i++) assert.ok(quest.target(id, i + 1) > quest.target(id, i), id); for (let k = 0; k < 400; k++) { quest.today(s, 'day' + k); assert.equal(s.daily.list.length, 3); }
-  s.dia = 14; assert.ok(!quest.buy(s, 'ult', 'barrage')); s.dia = 15; assert.ok(quest.buy(s, 'ult', 'barrage') && s.dia === 0 && quest.has(s, 'ult', 'barrage')); assert.ok(!quest.buy(s, 'ult', 'barrage')); }
+  s.dia = 14; assert.ok(!quest.buy(s, 'barrage')); s.dia = 15; assert.ok(quest.buy(s, 'barrage') && s.dia === 0 && quest.has(s, 'barrage')); assert.ok(!quest.buy(s, 'barrage')); }
+{ // heroes and looks: nothing is given away, nothing owned before is lost, each hero keeps their own look
+  const s = { ...blank(), dia: 1000, shard: 149, bought: {} }; crew.tidy(s); assert.equal(s.hero, 'bot'); assert.ok(!crew.buy(s, 'hero', 'rook')); s.shard = 150; assert.ok(crew.buy(s, 'hero', 'rook') && s.shard === 0 && !crew.buy(s, 'hero', 'rook')); s.shard = 1e4; s.dia = 39; assert.ok(!crew.buy(s, 'hero', 'kage') && s.shard === 1e4, 'both prices or nothing');
+  crew.lookOf(s, 'rook').c[0] = '#ff0000'; assert.equal(crew.lookOf(s, 'bot').c[0], null); for (const k in crew.KINDS) for (const id in crew.KINDS[k]) crew.costOf(k, id); s.hero = 'goliath'; crew.tidy(s); assert.equal(s.hero, 'bot', 'a hero that is not owned cannot be played');
+  const o = { bought: { paint_night: 1, face_lime: 1, trail_fire: 1, ult_stop: 1 }, paint: 'night', face: 'lime', trail: 'fire' }; crew.tidy(o); assert.deepEqual([o.looks.bot.shape, o.looks.bot.c[4], o.looks.bot.trail], ['night', '#9dff3b', 'fire']); assert.ok(crew.has(o, 'shape', 'night') && crew.has(o, 'paint', 4) && crew.has(o, 'trail', 'fire') && quest.has(o, 'stop') && !('paint' in o)); const c = JSON.stringify(o); crew.tidy(o); assert.equal(JSON.stringify(o), c); }
+{ // levels: paid once each, the first time pays more; lives always cost; getting up doubles in price and works
+  const s = newRun(2, {}, 'pistol', { danger: 0, best: 1 }); s.maxhp = s.hp = 1e12; s.t = 299.99; step(s); step(s); assert.deepEqual(s.cleared, [{ n: 1, first: false }]); assert.equal(s.shard, levelPay(1, false).shard); s.queue.length = 0; s.t = 599.99; step(s); step(s); assert.deepEqual(s.cleared[1], { n: 2, first: true }); assert.ok(levelPay(2, true).coins > 2 * levelPay(2, false).coins && s.boxes >= 2);
+  assert.equal(upCost(s), 10); s.hp = 0; s.over = true; getUp(s); assert.ok(!s.over && s.hp > 0 && upCost(s) === 20); getUp(s); assert.equal(upCost(s), 20, 'only when down'); assert.ok(!('revive' in PERKS)); }
+for (const h in crew.HEROES) { const s = play(21, dodge, 90, {}, 'pistol', { mod: crew.HEROES[h].mod }); assert.ok(s.kills > 20, h); }
 for (const ult of Object.keys(quest.ULTS)) { const s = play(12, dodge, 150, { power: 5, armor: 10 }, 'pistol', { ult }); assert.ok(s.ult.n > 0, ult + ' must fire by itself'); }
 { // regressions found 2026-12-25: walking in a line must not end power-ups or lose the titan; no big pickup inside a wreck; unclaimed missions are paid at midnight; the Book goal can be finished
   const s = newRun(5); s.view = 477; s.maxhp = s.hp = 1e9; const ups = new Set(); let far = 0; while (s.t < 400) { while (s.queue.length) { deal(s); choose(s, 0); } s.ev.length = 0; step(s, 1, 0.2); for (const d of s.drops) if (gear.POWERUPS[d.k]) ups.add(d); for (const m of s.mobs) if (m.type === 'boss') far = Math.max(far, Math.hypot(m.x - s.x, m.y - s.y)); } assert.ok(ups.size >= 12, 'power-ups ' + ups.size); assert.ok(far < 760, 'titan left behind ' + far);
@@ -58,7 +68,7 @@ const med = (a) => a.sort((x, y) => x - y)[a.length >> 1], show = (n, r) => cons
 const batch = (bot, perks) => Array.from({ length: 11 }, (_, i) => play(100 + i, bot, 1500, perks)).sort((a, b) => a.t - b.t);
 const arms = Object.keys(ARMS).map((a) => [a, med(Array.from({ length: 7 }, (_, i) => play(300 + i, dodge, 900, {}, a).t)) / 60]); console.log('minutes by arm:', arms.map(([a, m]) => a + ' ' + m.toFixed(1)).join(', '));
 const S = batch(still), D = batch(dodge), P = batch(dodge, { power: 10, armor: 10, boots: 5, revive: 1 });
-show('stands still', S); show('dodges', D); show('dodges, all perks', P);
+show('stands still', S); show('dodges', D); show('dodges, max old perks', P);
 { const s = newRun(9); s.maxhp = s.hp = 1e12; s.t = 900; s.weapons = { pistol: 6, orb: 6, hole: 6, rocket: 6 }; s.sup = { pistol: 1, orb: 1, hole: 1, rocket: 1 }; for (let i = 0; i < 900; i++) { step(s); s.queue.length = 0; s.ev.length = 0; } const t0 = performance.now(); for (let i = 0; i < 600; i++) { step(s); s.queue.length = 0; s.ev.length = 0; } console.log('late-game step', ((performance.now() - t0) / 600).toFixed(2), 'ms with', s.mobs.length, 'mobs'); }
 console.log('all perks cost', Object.keys(PERKS).reduce((a, k) => { for (let l = 0; l < PERKS[k].max; l++) a += perkCost(k, l); return a; }, 0));
 assert.ok(med(S.map((s) => s.t)) < med(D.map((s) => s.t)), 'moving must beat standing still'); assert.ok(med(P.map((s) => s.t)) > med(D.map((s) => s.t)), 'perks must help'); console.log('all checks passed');
