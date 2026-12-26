@@ -7,7 +7,7 @@ export const GOALS = {
   bosses: { name: 'Titan Slayer', text: (n) => `Defeat ${plural(n, 'titan')}`, base: 1, grow: 2, icon: 'rocket' }, chests: { name: 'Treasure Hunter', text: (n) => `Open ${plural(n, 'chest')}`, base: 3, grow: 2.2, icon: 'chest' },
   boxes: { name: 'Collector', text: (n) => `Find ${plural(n, 'gear box', 'gear boxes')}`, base: 2, grow: 2, icon: 'box' }, ups: { name: 'Power Hungry', text: (n) => `Grab ${plural(n, 'power-up')}`, base: 3, grow: 2.2, icon: 'over' },
   supers: { name: 'Mad Scientist', text: (n) => `Make ${plural(n, 'super weapon')}`, base: 1, grow: 2, icon: 'field' }, levels: { name: 'Mechanic', text: (n) => `Level up gear ${plural(n, 'time')}`, base: 3, grow: 2.2, icon: 'rate' },
-  merges: { name: 'Fusion Expert', text: (n) => `Raise gear to a new tier ${plural(n, 'time')}`, base: 1, grow: 2, icon: 'core_volt' }, danger: { name: 'Daredevil', text: (n) => `Reach danger ${n + 1}`, base: 1, grow: 1, add: 1, icon: 'nuke' },
+  merges: { name: 'Fusion Expert', text: (n) => `Merge gear ${plural(n, 'time')}`, base: 1, grow: 2, icon: 'core_volt' }, danger: { name: 'Daredevil', text: (n) => `Reach danger ${n + 1}`, base: 1, grow: 1, add: 1, icon: 'nuke' },
   earned: { name: 'Moneybags', text: (n) => `Earn ${plural(n, 'coin')} in runs`, base: 300, grow: 2.5, icon: 'coin' }, found: { name: 'Librarian', text: (n) => `Discover ${n} things for the Book`, base: 10, grow: 10, add: 1, end: 6, icon: 'regen' },
 };
 export const target = (id, i) => { const g = GOALS[id]; return g.add ? g.base + g.grow * i : nice(g.base * g.grow ** i); };
