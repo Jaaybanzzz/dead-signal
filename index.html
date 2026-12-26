@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dead Signal">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Dead Signal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="top"><div id="me"><img id="mug" src="img/a_pistol.webp" alt=""><b id="lvl">1</b></div><div id="vit"><div id="hp"><i></i><b></b></div><div id="xp"><i></i></div></div><button id="pause" aria-label="Pause"><i></i><i></i></button></div>
+  <div id="row"><div><span id="danger"><b>Danger 1</b><i></i></span><div id="buffs"></div></div><div id="clock"><b id="time">0:00</b><span id="kills">0 KO</span></div><div id="loot"><span id="coins"><img src="img/i_coin.webp" alt="coins"><em>0</em></span><span id="dias"><img src="img/i_dia.webp" alt="diamonds"><em>0</em></span><span id="boxes"><img src="img/i_box.webp" alt="gear boxes"><em>0</em></span></div></div>
+  <div id="tray"><div id="wslots"></div><div id="ult" hidden><i></i></div><div id="sslots"></div></div>
+  <div id="boss" hidden><span>Signal Titan</span><div><i></i></div></div>
+  <div id="note"></div>
+</div>
+<div id="screen"></div>
+<div id="turn">Turn your phone upright to play</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
