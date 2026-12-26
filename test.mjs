@@ -72,3 +72,8 @@ show('stands still', S); show('dodges', D); show('dodges, max old perks', P);
 { const s = newRun(9); s.maxhp = s.hp = 1e12; s.t = 900; s.weapons = { pistol: 6, orb: 6, hole: 6, rocket: 6 }; s.sup = { pistol: 1, orb: 1, hole: 1, rocket: 1 }; for (let i = 0; i < 900; i++) { step(s); s.queue.length = 0; s.ev.length = 0; } const t0 = performance.now(); for (let i = 0; i < 600; i++) { step(s); s.queue.length = 0; s.ev.length = 0; } console.log('late-game step', ((performance.now() - t0) / 600).toFixed(2), 'ms with', s.mobs.length, 'mobs'); }
 console.log('all perks cost', Object.keys(PERKS).reduce((a, k) => { for (let l = 0; l < PERKS[k].max; l++) a += perkCost(k, l); return a; }, 0));
 assert.ok(med(S.map((s) => s.t)) < med(D.map((s) => s.t)), 'moving must beat standing still'); assert.ok(med(P.map((s) => s.t)) > med(D.map((s) => s.t)), 'perks must help'); console.log('all checks passed');
+{ // a trail falls by distance: nothing while standing, the same amount at 30 and 120 frames a second, and it fades away. trail.js draws with a canvas, so give it a dummy one
+  const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }); globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) }; globalThis.matchMedia ??= () => ({ matches: false });
+  const W = await import('./trail.js');
+  for (const id in crew.TRAILS) { const n = [30, 120].map((fps) => { const T = W.fresh(); for (let i = 0; i <= fps; i++) { W.shed(T, id, i * 138 / fps, 0); W.age(T, 1 / fps); } const c = T.n; for (let i = 0; i < 100; i++) W.shed(T, id, 138, 0); assert.equal(T.n, c, id + ' while standing'); W.age(T, 5); assert.equal(T.list.length, 0); return c; }); assert.ok(Math.abs(n[0] - n[1]) <= 1 && n[0] > 10, id + n); }
+}

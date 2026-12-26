@@ -2,7 +2,7 @@ import { DT, CELL, PERKS, UPS, MOBS, DANGER_EVERY, LIVES, upCost, levelPay, getU
 import { WEAPONS, SKILLS, WMAX, SMAX, PATH_AT, RARITY, ARMS, unlocked, skillText } from './weapons.js';
 import * as gear from './gear.js';
 import * as quest from './missions.js';
-import * as crew from './crew.js';
+import * as crew from './crew.js'; import * as trace from './trail.js';
 import * as board from './board.js';
 import { recolour } from './paint.js';
 import * as J from './juice.js';
@@ -138,6 +138,7 @@ function draw(dt) {
   for (let x = Math.floor((cx - 160) / CELL); x <= (cx + vw + 160) / CELL; x++) for (let y = Math.floor((cy - 160) / CELL); y <= (cy + vh + 160) / CELL; y++) { const d = decoAt(x, y); if (d) { const z = DECO[d.k]; g.drawImage(img['d_' + d.k], d.x - z / 2, d.y - z / 2, z, z); if (d.k === 'lava') { FX.light(d.x, d.y, 190, 'warm', 0.7 + 0.15 * Math.sin(s.t * 3 + x)); FX.fire(g, d.x + 26, d.y + 6, 26, s.t); FX.fire(g, d.x - 44, d.y + 30, 18, s.t + 3); } } }
   for (let x = Math.floor(cx / T); x <= (cx + vw) / T; x++) for (let y = Math.floor((cy - 240) / T); y <= (cy + vh + 240) / T; y++) if (mix(x, y, 5) % 100 < 26) g.drawImage(img.d_cross, x * T + 176, y * T + 60, DECO.cross, DECO.cross);
   FX.ground(g, seen); if (s.weapons.field) FX.field(g, s.x, s.y, stats(s, 'field').r, s.t); for (const t of s.traps) if (t.k === 'hole') FX.hole(g, t, s.t); else if (t.k === 'strike') FX.aim(g, t); else if (t.k === 'mine') { shadow(t.x, t.y + 6, 34); icon('i_mine', t.x, t.y, 36); if (s.t % 0.6 < 0.15) dotAt(G.cyan, t.x, t.y - 6, 40); } for (const m of s.mobs) if (m.wind > 0) FX.lane(g, m);
+  trace.lay(g, left, img, FX.light);
   for (const d of s.drops) if (seen(d.x, d.y, 150)) { const b = Math.sin(s.t * 4 + d.x) * 2.5, z = LOOT[d.k] || 66, c = GLOW[d.k]; if (c) { dotAt(G[c], d.x, d.y, z * 2 + b * 8); if (z > 60 || d.k === 'dia' || d.k === 'shard') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.34 + b * 0.04; g.drawImage(G[c], d.x - 17, d.y - 150, 34, 190); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } } shadow(d.x, d.y + z * 0.4, z); reel('l_' + d.k, Math.floor(s.t * 11 + Math.abs(d.x)) % 12, 12, d.x, d.y - 3 + b, z); }
   const L = [];
   for (let x = Math.floor((cx - 90) / CELL); x <= (cx + vw + 90) / CELL; x++) for (let y = Math.floor((cy - 90) / CELL); y <= (cy + vh + 120) / CELL; y++) { const p = propAt(x, y); if (p) L.push({ y: p.y + (p.r ? 0 : -999), p }); }
@@ -153,7 +154,7 @@ function draw(dt) {
     else if (o.orb !== undefined) { const a = Math.atan2(o.y - s.y, o.orb - s.x); g.globalCompositeOperation = 'lighter'; for (let k = 1; k < 5; k++) { const b = a - k * 0.13, r = Math.hypot(o.orb - s.x, o.y - s.y); g.globalAlpha = 0.5 - k * 0.1; dotAt(G.violet, s.x + Math.cos(b) * r, s.y + Math.sin(b) * r - 10, 34 - k * 4); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; reel('l_orb', Math.floor(s.t * 14 + o.z) % 12, 12, o.orb, o.y - 10, 46 * o.z); }
     else if (o.t) { const t = o.t; g.save(); g.translate(t.x, t.y - 20); g.scale(Math.cos(t.a) > 0 ? -1 : 1, 1); if (t.life < 1) g.globalAlpha = t.life; g.drawImage(img.i_turret, -32, -32, 64, 64); g.restore(); }
     else if (o.m) { const m = o.m, f = Math.floor(m.walk * 8) & 7, z = CH[m.type]; if (s.t < m.slow && s.t >= m.ice) FX.chilled(g, m, z); sprite(m.type, m.x, m.y, m.face, f, z); if (s.t < m.ice) FX.chilled(g, m, z, 1); if (m.burnT > 0) FX.burning(g, m, z, s.t); if (m.flash > 0) { g.globalAlpha = m.type === 'boss' ? 0.12 : 0.4; sprite(m.type, m.x, m.y, m.face, f, z, white[m.type]); g.globalAlpha = 1; } }
-    else if (!(s.inv > 0.05 && Math.floor(s.t * 20) % 2 && !calm)) { if (s.fx.over > 0) dotAt(G.fire, s.x, s.y - 16, 120 + Math.random() * 14); if (s.moving && crew.lookOf(save).trail !== 'jets' && !paused && Math.random() < 0.5) FX.puff(s.x, s.y - 6, trail(), 26); hero(s); if (s.fx.shield > 0) FX.bubble(g, s.x, s.y, s.t); }
+    else if (!(s.inv > 0.05 && Math.floor(s.t * 20) % 2 && !calm)) { if (s.fx.over > 0) dotAt(G.fire, s.x, s.y - 16, 120 + Math.random() * 14); hero(s); if (s.fx.shield > 0) FX.bubble(g, s.x, s.y, s.t); }
   }
   for (const b of s.shots) if (b.k !== 'saw') FX.light(b.x, b.y, 60, b.k === 'pellet' || b.k === 'rocket' || b.k === 'bomb' ? 'warm' : b.sup ? 'violet' : 'cyan', 0.45); for (const d of s.drops) if (d.k !== 'coin' && seen(d.x, d.y, 60)) FX.light(d.x, d.y, d.k === 'gem' || d.k === 'gem2' ? 34 : 110, d.k === 'gem' ? 'cyan' : d.k === 'gem2' ? 'pink' : { crate: 'cyan', box: 'violet', dia: 'cool', shard: 'pink', shield: 'cool', snow: 'cool', med: 'green', magnet: 'green' }[d.k] || 'gold', 0.6); for (const b of s.foe) FX.light(b.x, b.y, 60, 'red', 0.7);
   FX.relight(g, cx, cy, vw, vh);
@@ -169,7 +170,8 @@ function draw(dt) {
   for (const d of s.drops) if ((d.k === 'crate' || d.k === 'chest' || d.k === 'box') && !seen(d.x, d.y, -10)) { const a = Math.atan2(d.y - s.y, d.x - s.x), k = Math.min((W / 2 - 40) / Math.abs(Math.cos(a) || 1e-6), (H * 0.33) / Math.abs(Math.sin(a) || 1e-6)), x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k; dotAt(G.gold, x, y, 62); icon('i_' + d.k, x, y, 32); g.save(); g.translate(x + Math.cos(a) * 26, y + Math.sin(a) * 26); g.rotate(a); g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(8, 0); g.lineTo(-4, -7); g.lineTo(-4, 7); g.fill(); g.restore(); }
   if (stick && !paused) { g.lineWidth = 2; g.strokeStyle = 'rgba(140,232,255,.55)'; g.fillStyle = 'rgba(12,10,40,.35)'; g.beginPath(); g.arc(stick.x, stick.y, 54, 0, 7); g.fill(); g.stroke(); dotAt(G.cyan, stick.x + stick.dx * 40, stick.y + stick.dy * 40, 84); g.fillStyle = 'rgba(235,250,255,.95)'; g.beginPath(); g.arc(stick.x + stick.dx * 40, stick.y + stick.dy * 40, 17, 0, 7); g.fill(); }
 }
-function age(dt) { FX.age(dt); moodT -= dt; for (const c of corpses) c.t += dt; corpses = corpses.filter((c) => c.t < DEAD); for (const o of opened) o.t += dt; opened = opened.filter((o) => o.t < 1.5); killed(dt); }
+let left = trace.fresh(); // the hero's trail
+function age(dt) { FX.age(dt); trace.age(left, dt); if (!run.over) trace.shed(left, crew.lookOf(save).trail, run.x, run.y); moodT -= dt; for (const c of corpses) c.t += dt; corpses = corpses.filter((c) => c.t < DEAD); for (const o of opened) o.t += dt; opened = opened.filter((o) => o.t < 1.5); killed(dt); }
 let gearKey = ''; const text = (id, v) => { const e = typeof id === 'string' ? $(id) : id; if (e.textContent !== v) e.textContent = v; };
 const slot = (id, l, sup, c) => id ? `<div class="${c} ${sup ? 'sup' : ''}"><img src="img/i_${id}.webp" alt=""><b>${sup ? '★' : l}</b></div>` : `<div class="${c} no"></div>`;
 function hud() {
@@ -287,7 +289,7 @@ const MOBNAME = { shambler: ['Shambler', 'Slow, but there are always more'], run
 const found = () => { const n = BOOK.filter(known).length; return `<div class="count"><b>${n} of ${BOOK.length} discovered</b>${bar(n, BOOK.length)}</div>`; };
 async function play() {
   trial = {}; let fit; try { fit = await outfit(save.arm); } catch { fit = { img: img.hero, hero: 'bot', wear: [] }; } // offline before this look was ever loaded: draw the plain robot, keep the player's choice
-  run = newRun((Math.random() * 2 ** 32) >>> 0, save.perks, save.arm, gear.kit(save)); run.fit = fit; FX.clear(); corpses = []; opened = []; aimed = {}; streak = alarmT = 0; nextStreak = 25; gearKey = ''; moodT = 0; size(); $('hud').hidden = false; mirror($('mug')); deadT = 0; $('ult').hidden = !run.ult; if (run.ult) $('ult').firstChild.innerHTML = glyph(UICON[run.ult.id]); resume(); pop('LEVEL ' + (run.danger + 1), 'fire', '', 'Survive 5 minutes');
+  run = newRun((Math.random() * 2 ** 32) >>> 0, save.perks, save.arm, gear.kit(save)); run.fit = fit; FX.clear(); left = trace.fresh(); corpses = []; opened = []; aimed = {}; streak = alarmT = 0; nextStreak = 25; gearKey = ''; moodT = 0; size(); $('hud').hidden = false; mirror($('mug')); deadT = 0; $('ult').hidden = !run.ult; if (run.ult) $('ult').firstChild.innerHTML = glyph(UICON[run.ult.id]); resume(); pop('LEVEL ' + (run.danger + 1), 'fire', '', 'Survive 5 minutes');
 }
 function resume() { screen.innerHTML = ''; stick = null; paused = false; }
 function pause() { if (paused || !run || run.over) return; paused = true; show(`<section class="dim"><h2>Paused</h2><button class="btn" data-a="go">Resume</button><button class="btn b2" data-a="end">End run and keep coins</button></section>`, { go: resume, end: () => { run.over = true; finish(); } }); }
@@ -319,15 +321,16 @@ const stage = (kind, id, name) => { const own = !trial.look || crew.has(save, ki
 const sample = { shape: (id) => id === 'auto' ? 'conic-gradient(#3f9f5a,#ff3bb8,#ffd21f,#c98bff,#3f9f5a)' : id === 'classic' ? '#c9cfdd' : crew.SUITC[id][0], pat: (id) => ({ none: '#7d86a8', fade: 'linear-gradient(#5fe3ff,#ff4be0)', stripes: 'repeating-linear-gradient(60deg,#5fe3ff 0 6px,#ff4be0 6px 11px)', camo: 'radial-gradient(circle at 30% 30%,#4d6b3a 30%,transparent 31%),radial-gradient(circle at 70% 70%,#26331d 34%,#7e8f5a 35%)', tiger: 'repeating-linear-gradient(8deg,#ff8a1e 0 6px,#17121c 6px 9px)', hex: 'repeating-conic-gradient(#5fe3ff 0 60deg,#24306a 60deg 120deg)', circuit: 'linear-gradient(90deg,transparent 45%,#29e7ff 45% 52%,transparent 52%),linear-gradient(transparent 45%,#29e7ff 45% 52%,#0c1a2c 52%)', galaxy: 'radial-gradient(circle at 35% 40%,#ff5fc8,#4a2bd6 45%,#0c0828 80%)', chrome: 'linear-gradient(#fff,#6b7690 45%,#1c2233 50%,#e8f0ff 60%,#8c98b5)' })[id] };
 const cutout = (k, hat) => { const [x, y, w] = hat ? [183, 22, 180] : [40, 74, 360], q = 64 / w; return `background-size:${5540 * q}px ${554 * q}px;background-position:${-(k * 554 + x) * q}px ${-y * q}px`; }; // one item out of the strip
 const pic = (kind, id) => kind === 'hat' || kind === 'back' ? (id === 'none' ? '<i class="nil"></i>' : `<i class="bit" style="${cutout(kind === 'hat' ? HATI.indexOf(id) - 1 : 5 + BACKI.indexOf(id), kind === 'hat')}"></i>`) : `<i style="background:${sample[kind](id)}"></i>`;
-// the hero running with a trail on, with the same glow, size, speed and fade as in a run (hero, draw and FX.puff)
+// the hero running with a trail on, with the same glow, size, speed and fade as in a run (hero, and trail.js)
 const lane = (id, w, h) => `<canvas class="lane" data-trail="${id}" width="${w * 2}" height="${h * 2}" role="img" aria-label="${crew.TRAILS[id][0]} trail"></canvas>`;
 async function parade() {
   const els = [...screen.querySelectorAll('canvas[data-trail]')]; if (!els.length) return; let fit; try { fit = await outfit(save.arm); await Promise.all([need('face'), need('ground')]); } catch { return; }
-  const step = (now) => { if (!els[0].isConnected) return; const t = calm ? 0.2 : now / 1000;
-    for (const el of els) { const c = el.getContext('2d'), id = el.dataset.trail, k = el.height / 118, w = el.width / k, x = w * 0.56, y = 94, glow = G[crew.TRAILS[id][2]], tile = 640, dot = (x, y, s) => c.drawImage(glow, x - s / 2, y - s / 2, s, s);
-      c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; for (let i = -(t * 138 % tile); i < w; i += tile) c.drawImage(img.ground, i, 0, tile, tile); c.fillStyle = 'rgba(9,7,32,.4)'; c.fillRect(0, 0, w, 118); c.drawImage(shade, x - 25, y - 12, 50, 25); c.globalCompositeOperation = 'lighter';
-      if (id !== 'jets') for (let i = 0; i < 8; i++) { const p = (i + t * 30 % 1) / 7.5; if (p < 1) { c.globalAlpha = 1 - p; dot(x - 138 * 0.25 * p, y - 6, 26 * (1 - p * 0.5)); } }
-      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; figure(c, fit, x, y, 0, Math.floor(t * 2.1 * 8) & 7, CH.hero, MOOD.calm); c.globalCompositeOperation = 'lighter'; dot(x - 13, y - 29, 24 + (calm ? 6 : Math.random() * 12)); c.globalCompositeOperation = 'source-over'; }
+  const wakes = els.map(() => trace.fresh()), t0 = performance.now(), at = (T, id, t) => { trace.shed(T, id, t * 138, 94); trace.age(T, T.at ? Math.min(0.1, t - T.at) : 0); T.at = t; };
+  els.forEach((el, i) => { for (let t = 0.02; t < 2; t += 0.02) at(wakes[i], el.dataset.trail, t); }); // already running when the page opens
+  const step = (now) => { if (!els[0].isConnected) return; const t = 2 + (calm ? 0 : (now - t0) / 1000);
+    for (const [n, el] of els.entries()) { const T = wakes[n], c = el.getContext('2d'), id = el.dataset.trail, k = el.height / 118, w = el.width / k, x = w * 0.64, y = 94, glow = G[crew.TRAILS[id][2]], tile = 640, dot = (x, y, s) => c.drawImage(glow, x - s / 2, y - s / 2, s, s);
+      c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; for (let i = -(t * 138 % tile); i < w; i += tile) c.drawImage(img.ground, i, 0, tile, tile); c.fillStyle = 'rgba(9,7,32,.4)'; c.fillRect(0, 0, w, 118); if (!calm) at(T, id, t); c.save(); c.translate(x - t * 138, 0); trace.lay(c, T, img); c.restore(); c.drawImage(shade, x - 25, y - 12, 50, 25);
+      figure(c, fit, x, y, 0, Math.floor(t * 2.1 * 8) & 7, CH.hero, MOOD.calm); c.globalCompositeOperation = 'lighter'; dot(x - 13, y - 29, 24 + (calm ? 6 : Math.random() * 12)); c.globalCompositeOperation = 'source-over'; }
     if (!calm) requestAnimationFrame(step); };
   step(performance.now());
 }
@@ -363,7 +366,7 @@ function frame(now) {
   } else if (screen.querySelector('.dim')) draw(0);
 }
 size();
-Promise.all([...new Set([...Object.keys(CH)]), ...Object.keys(DECO).map((d) => 'd_' + d), ...Object.keys(PR).map((p) => 'p_' + p), ...Object.keys(CH).filter((k) => k !== 'hero').map((k) => 'k_' + k), ...Object.keys(FX.SHEETS), 'ground', 'cover', 'logo', 'face', ...['gem', 'gem2', 'coin', 'med', 'magnet', 'crate', 'chest', 'box', 'dia', 'shard', ...UPS, ...gear.PET_IDS, ...Object.keys(WEAPONS), ...Object.keys(SKILLS)].map((i) => 'i_' + i), ...['gem', 'gem2', 'coin', 'med', 'magnet', 'crate', 'chest', 'box', 'dia', 'shard', 'orb', ...UPS].map((k) => 'l_' + k), 'o_chest', 'o_box', 'o_crate', ...Object.keys(ARMS).map((k) => 'm_' + k)].map(load).concat(['20px "Russo One"', '600 16px "Chakra Petch"', '700 16px "Chakra Petch"'].map((f) => document.fonts.load(f).catch(() => {})))).then(() => { FX.use(img);
+Promise.all([...new Set([...Object.keys(CH)]), ...Object.keys(DECO).map((d) => 'd_' + d), ...Object.keys(PR).map((p) => 'p_' + p), ...Object.keys(CH).filter((k) => k !== 'hero').map((k) => 'k_' + k), ...Object.keys(FX.SHEETS), 'ground', 'cover', 'logo', 'face', ...['gem', 'gem2', 'coin', 'med', 'magnet', 'crate', 'chest', 'box', 'dia', 'shard', ...UPS, ...gear.PET_IDS, ...Object.keys(WEAPONS), ...Object.keys(SKILLS)].map((i) => 'i_' + i), ...['gem', 'gem2', 'coin', 'med', 'magnet', 'crate', 'chest', 'box', 'dia', 'shard', 'orb', 'bar', 'candy', 'lolli', 'skull', 'crys', ...UPS].map((k) => 'l_' + k), 'o_chest', 'o_box', 'o_crate', ...Object.keys(ARMS).map((k) => 'm_' + k)].map(load).concat(['20px "Russo One"', '600 16px "Chakra Petch"', '700 16px "Chakra Petch"'].map((f) => document.fonts.load(f).catch(() => {})))).then(() => { FX.use(img);
   for (const n in CH) if (n !== 'hero') white[n] = canvas(img[n].width / 2, img[n].height / 2, (x) => { x.drawImage(img[n], 0, 0, img[n].width / 2, img[n].height / 2); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, img[n].width, img[n].height); });
   home(); requestAnimationFrame(frame);
 }).catch((e) => { show(`<section class="dim"><h2>Could not load</h2><p>${e.message}. Check your connection and reload.</p></section>`); });
