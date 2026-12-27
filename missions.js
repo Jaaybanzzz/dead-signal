@@ -1,6 +1,6 @@
 // The loop outside a run: daily missions, endless goals, diamonds and what they buy. Pure: works on the save, never touches the page or the clock.
 // Diamonds are only ever earned by playing. The blue and pink gems in a run are experience, not this currency.
-import { earn, MISSION } from './season.js';
+import { earn, MISSION, claimGift, claim } from './season.js';
 const nice = (n) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }, plural = (n, a, b = a + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? a : b}`, mins = (n) => plural(Math.round(n / 60), 'minute');
 // stat: a lifetime counter in save.stats. Each goal climbs forever: step i needs base * grow^i (or base + grow * i when add is set).
 export const GOALS = {
@@ -29,6 +29,12 @@ export const dailyHave = (save, d) => Math.min(d.need, Math.floor((save.stats[d.
 export function claimDaily(save, i) { const d = save.daily.list[i]; if (!d || d.paid || dailyHave(save, d) < d.need) return null; const p = dailyPay(save); d.paid = true; save.coins += p.coins; save.dia += p.dia; earn(save, MISSION); return p; }
 export function claimBonus(save) { if (save.daily.bonus || !save.daily.list.every((d) => d.paid)) return null; save.daily.bonus = true; save.dia += BONUS; save.shard += BONUS_SHARDS; earn(save, MISSION); return { coins: 0, dia: BONUS, shard: BONUS_SHARDS }; }
 export const claimable = (save) => open(save).some((id) => goal(save, id).done) || !!save.daily && (save.daily.list.some((d) => !d.paid && dailyHave(save, d) >= d.need) || (!save.daily.bonus && save.daily.list.every((d) => d.paid)));
+// Everything that is ready, in one go: missions and goals first, because they fill the season track. n counts what was claimed.
+export function claimAll(save, day, rand) {
+  const out = { n: 0, coins: 0, dia: 0, shard: 0, items: [], looks: [] }, add = (p, n = 1) => { if (!p) return false; for (const k of ['coins', 'dia', 'shard']) out[k] += p[k] || 0; out.items.push(...p.items || []); out.looks.push(...p.looks || []); out.n += n; return true; };
+  if (save.daily) { save.daily.list.forEach((d, i) => add(claimDaily(save, i))); add(claimBonus(save)); } for (const id of open(save)) while (add(claimGoal(save, id)));
+  add(claimGift(save, day, rand)); add(claim(save, rand)); return out;
+}
 export const nextGoals = (save, n) => open(save).map((id) => goal(save, id)).filter((g) => !g.done).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, n);
 // What diamonds buy. Super skills charge from kills and fire by themselves, because this game is steer-only.
 export const ULTS = { barrage: { name: 'Orbital Barrage', text: 'Rains 18 sky beams on the horde', cost: 15 }, stop: { name: 'Time Stop', text: 'Freezes everyone for 5 seconds and heals 20%', cost: 30 }, inferno: { name: 'Firestorm', text: 'A wave of fire that keeps burning', cost: 45 }, rage: { name: 'Berserk', text: 'For 7 seconds nothing hurts you and weapons fire twice as fast', cost: 70 }, drain: { name: 'Soul Drain', text: 'Hits everyone on screen and heals you for each', cost: 100 },

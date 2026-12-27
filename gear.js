@@ -66,4 +66,12 @@ export function openBox(save, danger, rand = Math.random) {
 export const boxCost = (save) => Math.round(300 * 1.3 ** save.danger);
 export const kit = (save) => { const w = (s) => pw(wornAt(save, s)), pet = wornAt(save, 'pet'); return { arm: w('arm') || 1, head: w('head'), body: w('body'), legs: w('legs'), core: w('core'), set: setOf(save), relics: save.relics || {}, relicN: relicsFor(save, setOf(save)), arms: Object.keys(save.granted || {}), pet: pet ? { id: cut(pet.id)[1], pw: pw(pet) } : null, danger: save.start, best: save.danger, ult: save.ult || null, mod: HEROES[save.hero || 'bot'].mod }; };
 export function power(save) { const k = kit(save), p = (x) => save.perks[x] || 0; return Math.round(100 * Math.sqrt((1 + 0.06 * p('power')) * (1 + 0.1 * k.head) * (1 + 0.25 * k.arm) / 1.25 * (1 + 0.12 * (k.pet?.pw || 0)) * (1 + 0.12 * p('armor') + 0.15 * k.body) * (1 + 0.08 * k.legs) * (k.set ? 1.2 + 0.08 * k.relicN : 1) * (1 + 0.02 * p('crit')) * (k.mod.hp || 1) * (k.mod.dmg || 1))); }
+// The strongest thing in every slot, by the same Power number the menu shows. A whole set can beat stronger loose parts, so each full set is tried too. What is worn wins a tie.
+export function bestWorn(save) {
+  const now = (s) => wornAt(save, s)?.id, top = (s, id) => ofType(save, [s]).filter((p) => !id || p.id === id).sort((a, b) => pw(b) - pw(a) || isWorn(save, b) - isWorn(save, a) || (b.id === now(s)) - (a.id === now(s)))[0]?.u, parts = Object.keys(SLOTS), pack = (o) => Object.fromEntries(Object.entries(o).filter(([, u]) => u));
+  const loose = pack(Object.fromEntries(['arm', ...parts, 'pet'].map((s) => [s, top(s)]))), sets = Object.keys(SETS).map((k) => parts.map((s) => [s, top(s, s + '_' + k)])).filter((l) => l.every(([, u]) => u)).map((l) => ({ ...loose, ...Object.fromEntries(l) }));
+  return [loose, ...sets].map((worn) => [power({ ...save, worn }), worn]).reduce((a, b) => b[0] > a[0] ? b : a)[1];
+}
+export const isBest = (save) => { const b = bestWorn(save); return Object.keys(b).every((s) => b[s] === save.worn[s]); };
+export function wearBest(save) { save.worn = bestWorn(save); save.arm = cut(wornAt(save, 'arm').id)[1]; }
 export const suggested = (d) => Math.round(100 * 1.6 ** Math.min(d, 12) * 1.52 ** Math.max(0, d - 12) / 5) * 5; // same bend as foeHp in sim.js
