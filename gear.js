@@ -1,6 +1,7 @@
 // Everything kept between runs: robot parts, arms and pets, their endless tiers, gear boxes, power and danger. Pure: takes the save, never touches the page.
 import { ARMS, WEAPONS, unlocked } from './weapons.js';
 import { HEROES } from './crew.js';
+import { relicsFor } from './worlds.js';
 export const TIERS = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Godly'], TCOL = ['#a9b4dc', '#4f9dff', '#c07bff', '#ffd24a', '#ff5fa8', '#5dffb0'], GMAX = 10;
 export const tierName = (t) => TIERS[t] || 'Godly +' + (t - 5), tierColor = (t) => TCOL[Math.min(t, 5)];
 // Every piece is its own thing: save.items = [{ u: number that names it, id, t: tier, l: level 1-10, n: 1 while unseen }], and save.worn = { slot: u }.
@@ -9,17 +10,20 @@ export const CROSS = 3, NEED = 2; // the tier where mixed merging opens, and how
 export const pw = (it) => it ? 1.6 ** it.t * (1 + 0.06 * (it.l - 1)) : 0;
 export const levelCost = (it) => Math.round(1.9 ** it.t * (40 + 20 * (it.l - 1))), spent = (it) => it.c || 0; // c: coins put into this piece, given back when it merges
 export const SLOTS = { head: 'Head', body: 'Body', legs: 'Legs', core: 'Core' };
-export const SETS = { titan: { name: 'Titan Plate', text: '+30% health' }, night: { name: 'Night Runner', text: '+12% speed, weapons fire 15% faster' }, volt: { name: 'Volt Rider', text: 'Lightning strikes 5 enemies every 2.5 seconds' }, royal: { name: 'Royal Gold', text: '+40% coins and better cards' } };
+export const SETS = { titan: { name: 'Titan Plate', text: '+30% health' }, night: { name: 'Night Runner', text: '+12% speed, weapons fire 15% faster' }, volt: { name: 'Volt Rider', text: 'Lightning strikes 5 enemies every 2.5 seconds' }, royal: { name: 'Royal Gold', text: '+40% coins and better cards' }, metro: { name: 'Metro Plate', text: '+15% health, +10% damage, more with subway relics', world: 1 }, bio: { name: 'Hazmat Plate', text: '+10% damage, every kill heals you, more with lab relics', world: 2 },
+  arctic: { name: 'Arctic Plate', text: '+10% damage, 15% less damage taken, more with base relics', world: 3 }, xeno: { name: 'Xeno Shell', text: '+10% damage, weapons fire 10% faster, more with ship relics', world: 4 }, circus: { name: 'Circus Plate', text: '+10% damage, +10% chance to hit double, more with carnival relics', world: 5 }, forge: { name: 'Forge Plate', text: '+32% damage, more with foundry relics', world: 6 },
+  bloom: { name: 'Bloom Shell', text: '+10% damage, always healing, more with mall relics', world: 7 }, grave: { name: 'Grave Plate', text: '+10% damage, dodges 10% of hits, more with graveyard relics', world: 8 }, echo: { name: 'Echo Plate', text: '+21% damage, +10% health, faster, more with core relics', world: 9 } }; // world: only from that world's boss
 export const PETS = { zap: 'Zap Bug', mag: 'Magnet Mite', med: 'Medi Bot', bomb: 'Boom Bug', ice: 'Frost Wisp' };
 export const POWERUPS = { over: ['Overdrive', 'Weapons fire twice as fast for 8 seconds'], shield: ['Shield', 'Nothing can hurt you for 6 seconds'], nuke: ['Nuke', 'Wipes out everything on screen'], snow: ['Deep Freeze', 'Freezes every enemy for 4 seconds'], rush: ['Coin Rush', 'Double coins for 12 seconds'] };
 export const PARTS = Object.keys(SETS).flatMap((k) => Object.keys(SLOTS).map((s) => s + '_' + k)), PET_IDS = Object.keys(PETS).map((k) => 'pet_' + k), ARM_IDS = Object.keys(ARMS).map((k) => 'arm_' + k);
-const cut = (id) => id.split('_'), pct = (v) => Math.round(v * 100) + '%';
+export const num = (n) => n < 1e4 ? String(Math.floor(n)) : n < 1e6 ? (n / 1e3).toFixed(n < 1e5 ? 1 : 0) + 'K' : n < 1e9 ? (n / 1e6).toFixed(1) + 'M' : n < 1e12 ? (n / 1e9).toFixed(1) + 'B' : n < 1e15 ? (n / 1e12).toFixed(1) + 'T' : n.toExponential(1).replace('e+', 'e'); // 12345 is 12.3K, late-game numbers run to billions
+const cut = (id) => id.split('_'), pct = (v) => num(Math.round(v * 100)) + '%';
 export const slotOf = (id) => cut(id)[0], iconOf = (id) => slotOf(id) === 'arm' ? cut(id)[1] : id;
 export const itemName = (id) => { const [s, k] = cut(id); return s === 'arm' ? WEAPONS[k].name : s === 'pet' ? PETS[k] : `${SETS[k].name.split(' ')[0]} ${SLOTS[s]}`; };
 export function itemText(id, it) {
   const [s, k] = cut(id), p = pw(it);
-  return { head: `+${pct(0.1 * p)} damage`, body: `+${Math.round(15 * p)} max health`, legs: `${pct(1 - 1 / (1 + 0.08 * p))} less damage taken`, core: `+${pct(0.1 * p)} coins`, arm: `Your main weapon hits ${pct(0.25 * p)} harder`,
-    pet: { zap: `Shoots for ${Math.round(14 * p)} damage`, mag: `Pulls in gems and coins, +${pct(0.06 * p)} coins`, med: `Heals ${(0.8 * p).toFixed(1)} health a second`, bomb: `Throws bombs for ${Math.round(30 * p)} damage`, ice: `Slows enemies and hits for ${Math.round(10 * p)}` }[k] }[s];
+  return { head: `+${pct(0.1 * p)} damage`, body: `+${num(Math.round(15 * p))} max health`, legs: `${pct(1 - 1 / (1 + 0.08 * p))} less damage taken`, core: `+${pct(0.1 * p)} coins`, arm: `Your main weapon hits ${pct(0.25 * p)} harder`,
+    pet: { zap: `Shoots for ${num(Math.round(14 * p))} damage`, mag: `Pulls in gems and coins, +${pct(0.06 * p)} coins`, med: `Heals ${0.8 * p < 100 ? (0.8 * p).toFixed(1) : num(0.8 * p)} health a second`, bomb: `Throws bombs for ${num(Math.round(30 * p))} damage`, ice: `Slows enemies and hits for ${num(Math.round(10 * p))}` }[k] }[s];
 }
 export const piece = (save, u) => save.items.find((p) => p.u === u), isWorn = (save, p) => save.worn[slotOf(p.id)] === p.u, wornAt = (save, slot) => piece(save, save.worn[slot]);
 export const order = (a, b) => b.t - a.t || b.l - a.l || (a.id < b.id ? -1 : a.id > b.id ? 1 : a.u - b.u), ofType = (save, slots) => save.items.filter((p) => slots.includes(slotOf(p.id))).sort(order);
@@ -54,12 +58,12 @@ export function mergeAll(save) { // only exact matches: mixing different pieces 
 }
 export const canLevel = (save, p) => !!p && p.l < GMAX && save.coins >= levelCost(p);
 // A box holds three pieces: one leaning towards something new, one towards what is worn, one towards what is already owned. Higher levels find higher tiers.
-export const boxTier = (danger, rand) => { let t = Math.floor(danger * 0.34), i = 0; while (i++ < 3 && rand() < 0.18) t++; return t; };
+export const boxTier = (danger, rand) => { let t = Math.floor(Math.min(danger, 12) * 0.34 + Math.max(0, danger - 12) * 0.4), i = 0; while (i++ < 3 && rand() < 0.18) t++; return t; };
 export function openBox(save, danger, rand = Math.random) {
-  const pick = (a) => a[Math.floor(rand() * a.length)], all = [...PARTS, ...PET_IDS], fresh = all.filter((id) => !save.found[id]), have = save.items.map((p) => p.id), worn = Object.keys(save.worn).map((s) => wornAt(save, s).id);
+  const pick = (a) => a[Math.floor(rand() * a.length)], all = [...PARTS.filter((id) => !SETS[cut(id)[1]].world || save.found[id]), ...PET_IDS], fresh = all.filter((id) => !save.found[id]), have = save.items.map((p) => p.id), worn = Object.keys(save.worn).map((s) => wornAt(save, s).id);
   return [fresh.length && rand() < 0.7 ? pick(fresh) : pick(all), rand() < 0.6 ? pick(worn) : pick(have), pick(have)].map((id) => { const isNew = !save.found[id]; return { ...gain(save, id, boxTier(danger, rand)), isNew }; });
 }
 export const boxCost = (save) => Math.round(300 * 1.3 ** save.danger);
-export const kit = (save) => { const w = (s) => pw(wornAt(save, s)), pet = wornAt(save, 'pet'); return { arm: w('arm') || 1, head: w('head'), body: w('body'), legs: w('legs'), core: w('core'), set: setOf(save), pet: pet ? { id: cut(pet.id)[1], pw: pw(pet) } : null, danger: save.start, best: save.danger, ult: save.ult || null, mod: HEROES[save.hero || 'bot'].mod }; };
-export function power(save) { const k = kit(save), p = (x) => save.perks[x] || 0; return Math.round(100 * Math.sqrt((1 + 0.06 * p('power')) * (1 + 0.1 * k.head) * (1 + 0.25 * k.arm) / 1.25 * (1 + 0.12 * (k.pet?.pw || 0)) * (1 + 0.12 * p('armor') + 0.15 * k.body) * (1 + 0.08 * k.legs) * (k.set ? 1.2 : 1) * (1 + 0.02 * p('crit')) * (k.mod.hp || 1) * (k.mod.dmg || 1))); }
-export const suggested = (d) => Math.round(100 * 1.6 ** d / 5) * 5;
+export const kit = (save) => { const w = (s) => pw(wornAt(save, s)), pet = wornAt(save, 'pet'); return { arm: w('arm') || 1, head: w('head'), body: w('body'), legs: w('legs'), core: w('core'), set: setOf(save), relics: save.relics || {}, relicN: relicsFor(save, setOf(save)), arms: Object.keys(save.granted || {}), pet: pet ? { id: cut(pet.id)[1], pw: pw(pet) } : null, danger: save.start, best: save.danger, ult: save.ult || null, mod: HEROES[save.hero || 'bot'].mod }; };
+export function power(save) { const k = kit(save), p = (x) => save.perks[x] || 0; return Math.round(100 * Math.sqrt((1 + 0.06 * p('power')) * (1 + 0.1 * k.head) * (1 + 0.25 * k.arm) / 1.25 * (1 + 0.12 * (k.pet?.pw || 0)) * (1 + 0.12 * p('armor') + 0.15 * k.body) * (1 + 0.08 * k.legs) * (k.set ? 1.2 + 0.08 * k.relicN : 1) * (1 + 0.02 * p('crit')) * (k.mod.hp || 1) * (k.mod.dmg || 1))); }
+export const suggested = (d) => Math.round(100 * 1.6 ** Math.min(d, 12) * 1.52 ** Math.max(0, d - 12) / 5) * 5; // same bend as foeHp in sim.js
