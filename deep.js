@@ -1,6 +1,6 @@
 // Worlds 4 to 10 (levels 16-50): who lives there, how they and their bosses fight, what the place itself does, and the guns and set powers won there.
 // Rules only, same promises as sim.js: no DOM, no clock, no Math.random. Everything that can hit the player is drawn on the floor first (s.zones, s.rovers, s.walls).
-import { DT, MOBS, MOB_CAP, WGAP, TRACK, addMob, hurtMob, hurtHero, nearest, shot, blast, chill, around, rnd, mult } from './sim.js';
+import { DT, MOBS, MOB_CAP, WGAP, TRACK, tank, addMob, hurtMob, hurtHero, nearest, shot, blast, chill, around, rnd, mult } from './sim.js';
 const TAU = 6.2832, deg = Math.atan2, wrapA = (a) => deg(Math.sin(a), Math.cos(a));
 export const DEEP = { // foes by world: the common one first, then the one that makes the others worse
   trooper: { hp: 50, spd: 46, dmg: 11, r: 19, xp: 3, from: 20, w: 2.8, world: 3 }, // a shield in front: go round it, or blow it up
@@ -58,6 +58,11 @@ export const ACT = {
     if ((m.up = (m.up ?? 3) - DT) < 0 && d > 60) { m.sub = true; ev(s, 'fade', { x: m.x, y: m.y }); } return [ux, uy, m.spd * 0.6]; },
   priest(s, m, d, ux, uy) { if (m.act < 0) { m.act = 4.6; const g = s.graves.filter((q) => (q[0] - m.x) ** 2 + (q[1] - m.y) ** 2 < 280 ** 2).slice(-3); s.graves = s.graves.filter((q) => !g.includes(q)); for (const [x, y] of g) if (s.mobs.length < MOB_CAP) { addMob(s, 'shambler', x, y).kid = m.id; ev(s, 'raise', { x, y, x2: m.x, y2: m.y - 40 }); } } return [ux, uy, back(m, d, 170, 240, m.spd)]; },
   glitch(s, m, d, ux, uy) { if (m.act < 0 && d < s.view) { m.act = 0.65 + rnd(s) * 0.7; const k = rnd(s) < 0.5 ? 1 : -1, q = 46 + rnd(s) * 40, f = d > 120 ? 30 : 0, x = m.x, y = m.y; m.x += -uy * k * q + ux * f; m.y += ux * k * q + uy * f; ev(s, 'skip', { x, y, x2: m.x, y2: m.y, r: m.r }); } return [ux, uy, m.spd]; },
+  hunter(s, m, d, ux, uy) { // the one that keeps coming back: dash, blades, and from its second visit a blink and a ring
+    if (gone(s, m)) return [ux, uy, 0]; if (m.dash > 0) { m.dash -= DT; return [m.ux, m.uy, 460]; } if (m.wind > 0) { m.wind -= DT; if (m.wind <= 0 && m.run) { m.dash = m.run; m.run = 0; } return [ux, uy, 0]; }
+    if (m.act >= 0 || d > s.view) return [ux, uy, d < 60 ? m.spd * 0.4 : m.spd]; m.act = Math.max(1.3, 2.3 - 0.25 * m.lv); let q = Math.floor(rnd(s) * (m.lv ? 4 : 2)); if (q === m.last) q = (q + 1) % (m.lv ? 4 : 2); m.last = q;
+    if (q === 0) dashAt(s, m, ux, uy, Math.min(400, d + 120), 26, 0.62); else if (q === 1) volley(s, m, 5 + 2 * Math.min(m.lv, 3), 190, deg(uy, ux), 0.9, 'knife'); else if (q === 2) blinkTo(s, m, s.x, s.y, 74, 0.85, 20); else { m.wind = 0.8; circle(s, m, m.x, m.y, 120, 0.8, 20); volley(s, m, 12, 130); }
+    return [ux, uy, 0]; },
   screamer(s, m, d, ux, uy) { if (m.wind > 0) { m.wind -= DT; return [ux, uy, 0]; } if (m.act < 0 && d < 200) { m.act = 4; m.wind = 1; circle(s, m, m.x, m.y, 118, 0.95, 12, { hype: 230 }); ev(s, 'hum', { x: m.x, y: m.y }); } return [ux, uy, m.spd]; },
 };
 function gone(s, m) { if (!(m.gone > 0)) return false; if ((m.gone -= DT) <= 0) { m.x = m.lx; m.y = m.ly; m.sub = false; m.act = Math.max(m.act, 1.3); ev(s, 'blink', { x: m.x, y: m.y, r: m.r }); } return true; }
@@ -105,7 +110,7 @@ export function timed(s) {
 export function rove(s) { // one big thing crossing the screen in a straight line
   for (const o of s.rovers) {
     if ((o.warn -= DT) > 0) continue; const v = 330 * DT; o.x += o.ux * v; o.y += o.uy * v; o.gone += v; if (!o.hit.has(0) && (s.x - o.x) ** 2 + (s.y - o.y) ** 2 < (o.r + 8) ** 2) { o.hit.add(0); hurtHero(s, 0, 0.24); }
-    s.how = WILD[s.world]?.how || ''; for (const m of s.mobs) if (!o.hit.has(m.id) && (m.x - o.x) ** 2 + (m.y - o.y) ** 2 < (o.r + m.r * 0.6) ** 2) { o.hit.add(m.id); hurtMob(s, m, m.max * (m.type === 'boss' ? 0.04 : m.guard ? 0.3 : 0.8), (m.x - o.x) * 5, (m.y - o.y) * 5); } s.how = '';
+    s.how = WILD[s.world]?.how || ''; for (const m of s.mobs) if (!o.hit.has(m.id) && (m.x - o.x) ** 2 + (m.y - o.y) ** 2 < (o.r + m.r * 0.6) ** 2) { o.hit.add(m.id); hurtMob(s, m, m.max * (tank(m) ? 0.04 : m.guard ? 0.3 : 0.8), (m.x - o.x) * 5, (m.y - o.y) * 5); } s.how = '';
   }
   s.rovers = s.rovers.filter((o) => o.gone < o.len);
 }
@@ -115,7 +120,7 @@ export function help(s, q) { // true when this machine is one of ours
   else if (q.type === 'show') { const near = within(480); for (let i = 0; i < 16 && near.length; i++) { const m = near[Math.floor(rnd(s) * near.length)]; s.traps.push({ k: 'strike', x: m.x + rnd(s) * 40 - 20, y: m.y + rnd(s) * 40 - 20, life: 0.2 + i * 0.16, dmg: 55 * k, splash: 78, look: 'party' }); } }
   else if (q.type === 'spray') { s.how = 'burn'; for (const m of within(400)) { m.burn = 40 * k; m.burnT = 4; hurtMob(s, m, 40 * k); } s.how = ''; ev(s, 'ult', { id: 'inferno', x: q.x, y: q.y, r: 400 }); }
   else if (q.type === 'bell') { ev(s, 'toll', { x: q.x, y: q.y, r: 440 }); for (const m of within(440)) { const d = Math.hypot(m.x - q.x, m.y - q.y) || 1; m.sub = false; m.up = 5; hurtMob(s, m, 75 * k, (m.x - q.x) / d * 900, (m.y - q.y) / d * 900); } }
-  else if (q.type === 'jam') { s.foe.length = 0; ev(s, 'jam', { x: q.x, y: q.y, r: s.view }); for (const m of s.mobs) if (m.type === 'boss') m.slow = s.t + 5; else m.ice = s.t + 4.5; } else return false; return true;
+  else if (q.type === 'jam') { s.foe.length = 0; ev(s, 'jam', { x: q.x, y: q.y, r: s.view }); for (const m of s.mobs) if (tank(m)) m.slow = s.t + 5; else m.ice = s.t + 4.5; } else return false; return true;
 }
 // ---- what a full set with all five relics does by itself, again and again
 export const POWER = {
@@ -123,9 +128,9 @@ export const POWER = {
   xeno: [15, (s, k, near) => { const m = near[Math.floor(near.length / 2)]; s.traps.push({ k: 'hole', x: m.x, y: m.y, life: 3, full: 3, tick: 0, r: 220, dmg: 11 * k, end: 10, sup: true }); }],
   circus: [14, (s, k, near) => { for (let i = 0; i < 14; i++) { const m = near[Math.floor(rnd(s) * near.length)]; s.traps.push({ k: 'strike', x: m.x, y: m.y, life: 0.2 + i * 0.09, dmg: 62 * k, splash: 66, look: 'party' }); } }],
   forge: [14, (s, k) => { s.traps.push({ k: 'wave', look: 'lava', x: s.x, y: s.y, r: 20, max: 270, v: 330, life: 3, dmg: 80 * k, burn: 26 * k, seen: new Set() }); }],
-  bloom: [15, (s, k, near) => { s.hp = Math.min(s.maxhp, s.hp + s.maxhp * 0.12); s.how = ''; for (const m of near) if (m.type !== 'boss') m.ice = Math.max(m.ice, s.t + 2.6); else m.slow = s.t + 3; for (const m of near) hurtMob(s, m, 45 * k); ev(s, 'roots', { x: s.x, y: s.y, r: s.view }); }],
+  bloom: [15, (s, k, near) => { s.hp = Math.min(s.maxhp, s.hp + s.maxhp * 0.12); s.how = ''; for (const m of near) if (!tank(m)) m.ice = Math.max(m.ice, s.t + 2.6); else m.slow = s.t + 3; for (const m of near) hurtMob(s, m, 45 * k); ev(s, 'roots', { x: s.x, y: s.y, r: s.view }); }],
   grave: [14, (s, k) => { for (let i = 0; i < 16; i++) shot(s, 'soul', s.x, s.y, i * TAU / 16, 300, { r: 10, dmg: 62 * k, life: 3, home: 7, pierce: 1 }); ev(s, 'toll', { x: s.x, y: s.y, r: 150 }); }],
-  echo: [16, (s, k, near) => { for (const m of near) { hurtMob(s, m, 85 * k); if (m.type === 'boss') m.slow = s.t + 3; else m.ice = Math.max(m.ice, s.t + 2); } ev(s, 'jam', { x: s.x, y: s.y, r: s.view }); }],
+  echo: [16, (s, k, near) => { for (const m of near) { hurtMob(s, m, 85 * k); if (tank(m)) m.slow = s.t + 3; else m.ice = Math.max(m.ice, s.t + 2); } ev(s, 'jam', { x: s.x, y: s.y, r: s.view }); }],
 };
 export function setPower(s) { const P = POWER[s.set]; if (!P || s.relicN < 5 || (s.setCd -= DT) > 0) return; const near = s.mobs.filter((m) => m.hp > 0 && !m.sub && (m.x - s.x) ** 2 + (m.y - s.y) ** 2 < (s.view * 0.85) ** 2); if (near.length < 3 && !near.some((m) => m.type === 'boss')) return; s.setCd = P[0]; ev(s, 'power', { id: s.set }); P[1](s, mult(s) * s.armPw, near); }
 // ---- the seven guns
@@ -141,7 +146,7 @@ export const FIRE = {
 };
 export function guide(s, b) { // shots that steer, or drag things along with them
   if (b.home) { const m = nearest(s, b.x, b.y, 300, b.seen); if (m) { const a = deg(b.vy, b.vx), t = wrapA(deg(m.y - m.r * 0.5 - b.y, m.x - b.x) - a), n = a + Math.sign(t) * Math.min(Math.abs(t), b.home * DT), v = Math.hypot(b.vx, b.vy); b.vx = Math.cos(n) * v; b.vy = Math.sin(n) * v; } }
-  if (b.again && (b.tk = (b.tk || 0) + DT) > b.again) { b.tk = 0; b.seen.clear(); } if (b.tug) for (const m of s.mobs) { const dx = b.x - m.x, dy = b.y - m.y, d = Math.hypot(dx, dy) || 1; if (d < b.tug && d > 10 && m.type !== 'boss') { const f = (m.type === 'brute' || m.type === 'slag' ? 45 : 105) * DT; m.x += dx / d * f; m.y += dy / d * f; } }
+  if (b.again && (b.tk = (b.tk || 0) + DT) > b.again) { b.tk = 0; b.seen.clear(); } if (b.tug) for (const m of s.mobs) { const dx = b.x - m.x, dy = b.y - m.y, d = Math.hypot(dx, dy) || 1; if (d < b.tug && d > 10 && !tank(m)) { const f = (m.type === 'brute' || m.type === 'slag' ? 45 : 105) * DT; m.x += dx / d * f; m.y += dy / d * f; } }
   if (b.life - DT <= 0 && b.endr) blast(s, b.x, b.y, b.endr, b.enddmg);
 }
 export function struck(s, b, m) { // after a shot has hit someone

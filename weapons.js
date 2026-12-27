@@ -110,3 +110,15 @@ export const ARMS = {
   thorn: { text: 'Beat Mother Thorn in the mall', stat: 'k_mother', n: 1 }, soul: { text: 'Beat the Reaper in the graveyard', stat: 'k_reaper', n: 1 }, pulse: { text: 'Beat The Source in the signal core', stat: 'k_source', n: 1 },
 };
 export const unlocked = (id, stats) => !ARMS[id] || (stats[ARMS[id].stat] || 0) >= ARMS[id].n;
+// Fusions: two certain weapons at top level become one gun and free a slot. No levels, no paths: a fusion is finished when it is made. Fired in wild.js.
+export const FUSES = {
+  frostfire: { of: ['flame', 'frost'], name: 'Frostfire', text: 'Burns and freezes at the same time.', base: () => ({ dmg: 26, cd: 0.14, reach: 225, range: 205, ang: 0.66, burn: 44, slow: 1.6, nth: 7, ice: 0.9 }) },
+  tesla: { of: ['coil', 'laser'], name: 'Tesla Lance', text: 'Three beams. Lightning jumps off everything they hit.', base: () => ({ dmg: 104, cd: 0.8, reach: 420, n: 3, spread: 0.34, len: 440, w: 15, forks: 9 }) },
+  warhead: { of: ['rocket', 'mine'], name: 'Warhead', text: 'Rockets that leave a minefield where they land.', base: () => ({ dmg: 180, cd: 1.15, reach: 420, n: 2, splash: 128, lay: 5 }) },
+  halo: { of: ['saw', 'orb'], name: 'Death Halo', text: 'A ring of saws that breathes in and out around you.', base: () => ({ dmg: 122, cd: 0, free: true, n: 7, lo: 62, hi: 205, size: 1.15, again: 0.3 }) },
+  storm: { of: ['pistol', 'scatter'], name: 'Bullet Storm', text: 'A spinning star of bolts in every direction.', base: () => ({ dmg: 37, cd: 0.1, reach: 420, n: 6, pierce: 2 }) },
+  virus: { of: ['rail', 'plague'], name: 'Live Virus', text: 'Lightning that infects everyone it touches.', base: () => ({ dmg: 66, cd: 0.75, reach: 330, jumps: 12, burst: 105, gen: 3, pool: 70 }) },
+  grid: { of: ['turret', 'strike'], name: 'Kill Grid', text: 'Turrets that call beams down from the sky.', base: () => ({ dmg: 185, cd: 5, reach: 420, n: 3, life: 8, rate: 0.55, splash: 78 }) },
+  star: { of: ['field', 'hole'], name: 'Dark Star', text: 'A black star hunts beside you. It pulls, burns and eats shots.', base: () => ({ dmg: 95, cd: 0.5, free: true, r: 165 }) },
+};
+export const gunOf = (id) => WEAPONS[id] || FUSES[id], mateOf = (id) => { const k = Object.keys(FUSES).find((f) => FUSES[f].of.includes(id)); return k && [k, FUSES[k].of.find((w) => w !== id)]; };
