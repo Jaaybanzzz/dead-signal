@@ -1,5 +1,6 @@
 // The loop outside a run: daily missions, endless goals, diamonds and what they buy. Pure: works on the save, never touches the page or the clock.
 // Diamonds are only ever earned by playing. The blue and pink gems in a run are experience, not this currency.
+import { earn, MISSION } from './season.js';
 const nice = (n) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }, plural = (n, a, b = a + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? a : b}`, mins = (n) => plural(Math.round(n / 60), 'minute');
 // stat: a lifetime counter in save.stats. Each goal climbs forever: step i needs base * grow^i (or base + grow * i when add is set).
 export const GOALS = {
@@ -14,7 +15,7 @@ export const target = (id, i) => { const g = GOALS[id]; return g.add ? g.base + 
 export const open = (save) => Object.keys(GOALS).filter((id) => !((save.goals[id] || 0) >= GOALS[id].end)); // the Book has 60 things, so that goal does end
 export const goalPay = (i) => ({ coins: nice(40 * 1.5 ** Math.min(i, 12)), dia: Math.min(12, 3 + i), shard: 3 + Math.min(i, 7) });
 export const goal = (save, id) => { const i = save.goals[id] || 0, need = target(id, i), have = Math.floor(save.stats[id] || 0); return { id, i, need, have: Math.min(have, need), done: have >= need, pay: goalPay(i) }; };
-export function claimGoal(save, id) { const g = goal(save, id); if (!g.done || !open(save).includes(id)) return null; save.goals[id] = g.i + 1; save.coins += g.pay.coins; save.dia += g.pay.dia; save.shard += g.pay.shard; return g.pay; }
+export function claimGoal(save, id) { const g = goal(save, id); if (!g.done || !open(save).includes(id)) return null; save.goals[id] = g.i + 1; save.coins += g.pay.coins; save.dia += g.pay.dia; save.shard += g.pay.shard; earn(save, MISSION); return g.pay; }
 // Three missions a day. Missing a day costs nothing: there is no streak to lose.
 export const DAILY = [['kills', 300], ['kills', 600], ['chests', 5], ['chests', 8], ['bosses', 1], ['bosses', 2], ['secs', 360], ['secs', 600], ['ups', 4], ['ups', 7], ['earned', 400], ['boxes', 2], ['levels', 2], ['runs', 3]], BONUS = 6, BONUS_SHARDS = 12;
 const DTEXT = { secs: (n) => `Play for ${mins(n)} in runs`, runs: (n) => `Finish ${plural(n, 'run')}` };
@@ -25,8 +26,8 @@ export function today(save, day) { // day is a local date such as 2026-12-25; fi
   return save.daily = { day, list, bonus: false };
 }
 export const dailyHave = (save, d) => Math.min(d.need, Math.floor((save.stats[d.stat] || 0) - d.from)), dailyPay = (save) => ({ coins: nice(60 * 1.35 ** save.danger), dia: 3 });
-export function claimDaily(save, i) { const d = save.daily.list[i]; if (!d || d.paid || dailyHave(save, d) < d.need) return null; const p = dailyPay(save); d.paid = true; save.coins += p.coins; save.dia += p.dia; return p; }
-export function claimBonus(save) { if (save.daily.bonus || !save.daily.list.every((d) => d.paid)) return null; save.daily.bonus = true; save.dia += BONUS; save.shard += BONUS_SHARDS; return { coins: 0, dia: BONUS, shard: BONUS_SHARDS }; }
+export function claimDaily(save, i) { const d = save.daily.list[i]; if (!d || d.paid || dailyHave(save, d) < d.need) return null; const p = dailyPay(save); d.paid = true; save.coins += p.coins; save.dia += p.dia; earn(save, MISSION); return p; }
+export function claimBonus(save) { if (save.daily.bonus || !save.daily.list.every((d) => d.paid)) return null; save.daily.bonus = true; save.dia += BONUS; save.shard += BONUS_SHARDS; earn(save, MISSION); return { coins: 0, dia: BONUS, shard: BONUS_SHARDS }; }
 export const claimable = (save) => open(save).some((id) => goal(save, id).done) || !!save.daily && (save.daily.list.some((d) => !d.paid && dailyHave(save, d) >= d.need) || (!save.daily.bonus && save.daily.list.every((d) => d.paid)));
 export const nextGoals = (save, n) => open(save).map((id) => goal(save, id)).filter((g) => !g.done).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, n);
 // What diamonds buy. Super skills charge from kills and fire by themselves, because this game is steer-only.

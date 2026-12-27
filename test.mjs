@@ -5,7 +5,7 @@ import * as worlds from './worlds.js';
 import { WEAPONS, SKILLS, WMAX, SMAX, PATH_AT, ARMS } from './weapons.js';
 import * as gear from './gear.js';
 import * as quest from './missions.js';
-import * as crew from './crew.js';
+import * as crew from './crew.js'; import * as season from './season.js';
 import { levelPay, upCost, getUp, infect, WOPEN, hurtMob } from './sim.js'; import * as deep from './deep.js';
 const still = () => [0, 0];
 function dodge(s) { // steers away from nearby danger, otherwise toward the closest pickup
@@ -54,6 +54,15 @@ for (const id of Object.keys(gear.PETS)) for (const set of ['', ...Object.keys(g
   for (const m of d.list) s.stats[m.stat] = (s.stats[m.stat] || 0) + m.need; for (let i = 0; i < 3; i++) { assert.ok(quest.claimDaily(s, i)); assert.equal(quest.claimDaily(s, i), null); } assert.ok(quest.claimBonus(s)); assert.equal(quest.claimBonus(s), null); assert.equal(s.dia, 9 + quest.BONUS); quest.today(s, '2026-12-26'); assert.ok(s.daily.list.every((m) => quest.dailyHave(s, m) === 0));
   for (const id in quest.GOALS) for (let i = 0; i < 25; i++) assert.ok(quest.target(id, i + 1) > quest.target(id, i), id); for (let k = 0; k < 400; k++) { quest.today(s, 'day' + k); assert.equal(s.daily.list.length, 3); }
   s.dia = 14; assert.ok(!quest.buy(s, 'barrage')); s.dia = 15; assert.ok(quest.buy(s, 'barrage') && s.dia === 0 && quest.has(s, 'barrage')); assert.ok(!quest.buy(s, 'barrage')); }
+{ // gifts and seasons: once a day, nothing lost, looks only sold when their month is over
+  const day = (n) => `2027-01-${String(n).padStart(2, '0')}`, s = { ...blank(), goals: {} }; for (let i = 0; i < 7; i++) { const d = day(1 + i * 3), at = season.giftAt(s); assert.equal(at, i); assert.ok(season.claimGift(s, d)); assert.equal(season.claimGift(s, d), null); } assert.equal(season.giftAt(s), 0); assert.ok(s.dia >= 35 && s.shard >= 55 && s.coins > 0);
+  for (const y of ['2026-12', ...Object.keys(season.THEMES)]) for (let i = 1; i <= season.STEPS; i++) { const w = season.worth(s, season.reward(y, i)); assert.ok(w.look || w.coins + w.dia + w.shard + w.box > 0, y + ' step ' + i); }
+  for (const [m, T] of Object.entries(season.THEMES)) for (const [k, id] of T.looks) assert.equal(crew.costOf(k, id).season, m, id); for (const k in crew.KINDS) for (const id in crew.KINDS[k]) { const q = crew.costOf(k, id).season; if (q) assert.ok(season.THEMES[q].looks.some((l) => l[0] === k && l[1] === id), id); }
+  const b = { ...blank(), goals: {}, shard: 1e5, dia: 1e5 }; quest.today(b, '2027-01-31'); season.turn(b, '2027-01-31'); assert.equal(season.claim(b), null); assert.ok(!crew.has(b, 'hat', 'maw') && !crew.buy(b, 'hat', 'maw'), 'not sold while its month runs');
+  season.earn(b, season.STEP * 6 + 50); assert.equal(season.ready(b), 6); season.turn(b, '2027-02-01'); assert.ok(crew.has(b, 'trail', 'dragonfire'), 'reached steps are paid when the month turns'); assert.equal(season.ready(b), 0); assert.ok(crew.buy(b, 'hat', 'maw') && !crew.buy(b, 'hat', 'mohawk'));
+  season.turn(b, '2027-01-31'); assert.equal(b.seasons['2027-01'].paid, 6, 'a clock that goes back finds the old count'); season.earn(b, 1e6); assert.equal(season.ready(b), 24); assert.ok(season.claim(b).looks.length === 3 && season.claim(b) === null && crew.has(b, 'shape', 'dragon'));
+  const p = b.seasons['2027-01'].pts; b.stats.kills = b.stats.chests = b.stats.bosses = b.stats.secs = b.stats.ups = b.stats.earned = b.stats.boxes = b.stats.levels = b.stats.runs = 1e4; for (let i = 0; i < 3; i++) assert.ok(quest.claimDaily(b, i)); quest.claimBonus(b); assert.equal(b.seasons['2027-01'].pts, p + 4 * season.MISSION);
+  assert.equal(season.daysLeft('2027-02-28'), 1); assert.equal(season.nextMonth('2026-12'), '2027-01'); }
 { // heroes and looks: nothing is given away, nothing owned before is lost, each hero keeps their own look
   const s = { ...blank(), dia: 1000, shard: 149, bought: {} }; crew.tidy(s); assert.equal(s.hero, 'bot'); assert.ok(!crew.buy(s, 'hero', 'rook')); s.shard = 150; assert.ok(crew.buy(s, 'hero', 'rook') && s.shard === 0 && !crew.buy(s, 'hero', 'rook')); s.shard = 1e4; s.dia = 39; assert.ok(!crew.buy(s, 'hero', 'kage') && s.shard === 1e4, 'both prices or nothing');
   crew.lookOf(s, 'rook').c[0] = '#ff0000'; assert.equal(crew.lookOf(s, 'bot').c[0], null); for (const k in crew.KINDS) for (const id in crew.KINDS[k]) crew.costOf(k, id); s.hero = 'goliath'; crew.tidy(s); assert.equal(s.hero, 'bot', 'a hero that is not owned cannot be played');
